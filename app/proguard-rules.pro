@@ -1,0 +1,6 @@
+-keep class hev.htproxy.** { *; }
+-keepclasseswithmembernames class * { native <methods>; }
+-repackageclasses ''
+-allowaccessmodification
+-renamesourcefileattribute ""
+-keepattributes SourceFile

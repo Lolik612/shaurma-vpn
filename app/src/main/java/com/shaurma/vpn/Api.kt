@@ -7,7 +7,7 @@ import java.net.URL
 /** Запросы к серверу Шаурма VPN (аккаунты, подписка, конфиг подключения). */
 object Api {
     fun post(path: String, body: JSONObject): JSONObject {
-        val base = BuildConfig.API_URL.trim().trimEnd('/')
+        val base = Sx.api.trim().trimEnd('/')
         if (base.isEmpty()) return JSONObject().put("ok", false).put("error", "no_server")
         val c = URL(base + path).openConnection() as HttpURLConnection
         try {

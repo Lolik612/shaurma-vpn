@@ -33,6 +33,17 @@ jobs:
           test -n "$SSLOCAL"
           cp "$SSLOCAL" app/src/main/jniLibs/arm64-v8a/libsslocal.so
 
+      - name: Fetch Xray core (arm64)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/xray && cd /tmp/xray
+          gh release download --repo XTLS/Xray-core --pattern 'Xray-android-arm64-v8a.zip'
+          unzip -q Xray-android-arm64-v8a.zip
+          XRAY="$(find /tmp/xray -type f -name xray | head -n1)"
+          test -n "$XRAY"
+          cp "$XRAY" "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so"
+
       - name: Build native tunnel (hev-socks5-tunnel)
         run: |
           NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-$ANDROID_NDK_LATEST_HOME}}"

@@ -14,7 +14,11 @@ android {
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0"
 
-        buildConfigField("String", "API_URL", "\"${System.getenv("API_URL")?.takeIf { it.isNotBlank() } ?: "http://78.154.103.10:13666"}\"")
+        // Адрес сервера в сборку попадает только зашифрованным (расшифровка — Sx.kt); в открытом виде его в коде нет
+        val apiUrl = System.getenv("API_URL")?.takeIf { it.isNotBlank() } ?: "http://78.154.103.10:13666"
+        val xk = "s7!Hw#2qZk".toByteArray()
+        val apiEnc = apiUrl.toByteArray().mapIndexed { i, b -> "%02x".format((b.toInt() xor xk[i % xk.size].toInt()) and 0xFF) }.joinToString("")
+        buildConfigField("String", "API_ENC", "\"$apiEnc\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -33,7 +37,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("shaurma")
         }
     }

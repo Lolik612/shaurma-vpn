@@ -253,18 +253,18 @@ class MainActivity : AppCompatActivity() {
     private fun applyState(s: VpnController.State) {
         when (s) {
             VpnController.State.OFF -> {
-                setStatus(R.string.status_off, 0xFFBFA48E.toInt())
+                setStatus(R.string.status_off, 0xFF8A8B91.toInt())
                 setActive(false)
                 stopSpin()
                 stopTimer()
             }
             VpnController.State.CONNECTING -> {
-                setStatus(R.string.status_connecting, 0xFFFFC477.toInt())
+                setStatus(R.string.status_connecting, 0xFFFE2C55.toInt())
                 setActive(true)
                 startSpin()
             }
             VpnController.State.ON -> {
-                setStatus(R.string.status_on, 0xFF9BE15D.toInt())
+                setStatus(R.string.status_on, 0xFF25F4EE.toInt())
                 setActive(true)
                 startSpin()
                 startTimer()
@@ -304,14 +304,14 @@ class MainActivity : AppCompatActivity() {
         }
         if (fetching) return
         fetching = true
-        setStatus(R.string.status_connecting, 0xFFFFC477.toInt())
+        setStatus(R.string.status_connecting, 0xFFFE2C55.toInt())
         lifecycleScope.launch {
             try {
                 val r = withContext(Dispatchers.IO) { Api.post("/api/config", creds()) }
                 saveSub(r)
                 when {
                     r.optBoolean("ok") -> {
-                        prefs().edit().putString("key", r.getString("key")).apply()
+                        saveConn(r)
                         val intent = VpnService.prepare(this@MainActivity)
                         if (intent != null) vpnPermission.launch(intent) else startVpn()
                     }
@@ -334,6 +334,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Сохраняем настройки подключения: замаскированный блок (cfg, расшифровывается токеном) либо обычный ключ. */
+    private fun saveConn(r: JSONObject) {
+        val e = prefs().edit()
+        val cfg = r.optString("cfg")
+        var links = ""
+        if (cfg.isNotEmpty()) {
+            try {
+                val k = java.security.MessageDigest.getInstance("SHA-256").digest(prefs().getString("token", "")!!.toByteArray())
+                val raw = android.util.Base64.decode(cfg, android.util.Base64.DEFAULT)
+                val j = JSONObject(String(ByteArray(raw.size) { (raw[it].toInt() xor k[it % 32].toInt()).toByte() }))
+                links = j.optJSONArray("links")?.toString() ?: ""
+            } catch (_: Exception) {
+            }
+        }
+        if (links.isNotEmpty() && links != "[]") e.putString("links", links) else e.remove("links")
+        if (r.has("key")) e.putString("key", r.getString("key"))
+        e.apply()
+        if (links.isEmpty() && !r.has("key")) throw IllegalStateException("no_config")
+    }
+
     private fun startVpn() {
         startService(Intent(this, ShaurmaVpnService::class.java).setAction(ShaurmaVpnService.ACTION_CONNECT))
     }
@@ -341,7 +361,7 @@ class MainActivity : AppCompatActivity() {
     private fun showNoSub() {
         AlertDialog.Builder(this)
             .setTitle("Подписка не активна")
-            .setMessage("Возьми бесплатные 12 часов или купи подписку в нашем Telegram-боте. Не забудь указать свой юзер: ${prefs().getString("user", "")}")
+            .setMessage("Возьми бесплатные 30 минут или купи подписку в нашем Telegram-боте. Не забудь указать свой юзер: ${prefs().getString("user", "")}")
             .setPositiveButton("Открыть бота") { _, _ -> openBot() }
             .setNegativeButton("Закрыть", null)
             .show()
@@ -419,7 +439,7 @@ class MainActivity : AppCompatActivity() {
         loginLink = null
         loginCode.visibility = View.GONE
         loginSub.text = "Получи код и отправь его нашему боту — аккаунт привяжется, подписка и покупки будут на нём"
-        if (BuildConfig.API_URL.isBlank()) showLoginError("Сервер не настроен в этой сборке")
+        if (Sx.api.isBlank()) showLoginError("Сервер не настроен в этой сборке")
     }
 
     private fun showLoginError(msg: String) {
@@ -436,7 +456,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 val st = withContext(Dispatchers.IO) { Api.post("/api/tg_start", JSONObject()) }
                 if (!st.optBoolean("ok")) {
-                    showLoginError(loginMessage(st.optString("error")) + "\nАдрес: ${BuildConfig.API_URL}")
+                    showLoginError(loginMessage(st.optString("error")) )
                     prepareLogin()
                     return@launch
                 }
@@ -469,7 +489,7 @@ class MainActivity : AppCompatActivity() {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                showLoginError("Нет связи с сервером: ${e.javaClass.simpleName} ${e.message ?: ""}".trim() + "\nАдрес: ${BuildConfig.API_URL}")
+                showLoginError("Нет связи с сервером: ${e.javaClass.simpleName} ${e.message ?: ""}".trim() )
                 prepareLogin()
             }
         }
