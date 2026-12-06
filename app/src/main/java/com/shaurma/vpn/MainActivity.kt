@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Theme.refresh(this)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
         val rootView = findViewById<View>(R.id.root)
@@ -107,11 +108,6 @@ class MainActivity : AppCompatActivity() {
             v.setPadding(0, b.top, 0, b.bottom)
             ins
         }
-        findViewById<View>(R.id.nav).background = Glass.card(this, 34f)
-        findViewById<View>(R.id.buttonHolder).background = Glass.card(this, 200f)
-        findViewById<View>(R.id.btnBot).background = Glass.card(this, 23f)
-        findViewById<View>(R.id.loginCode).background = Glass.card(this, 20f)
-        findViewById<View>(R.id.btnTelegram).background = Glass.accent(this, 0xFFFFB35C.toInt(), 28f)
 
         tabHome = findViewById(R.id.tabHome)
         tabServers = findViewById(R.id.tabServers)
@@ -138,6 +134,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.verText).text = "v" + packageManager.getPackageInfo(packageName, 0).versionName
 
         setupAnimators()
+        applyTheme()
+        findViewById<View>(R.id.titleText).setOnClickListener { titleTap() }
         onBackPressedDispatcher.addCallback(this, backCallback)
 
         buttonHolder.setOnClickListener { onToggle() }
@@ -190,8 +188,8 @@ class MainActivity : AppCompatActivity() {
         val navs = listOf(R.id.navHome, R.id.navServers, R.id.navSettings)
         navs.forEachIndexed { k, id ->
             val v = findViewById<TextView>(id)
-            v.background = if (k == i) Glass.accent(this, 0xFFFFB35C.toInt(), 28f) else null
-            val col = if (k == i) 0xFFFFB35C.toInt() else 0xFFB4BACB.toInt()
+            v.background = if (k == i) Glass.pill(this, 28f) else null
+            val col = if (k == i) Theme.onAccent() else 0xFFB4BACB.toInt()
             v.setTextColor(col)
             val ic = androidx.core.content.ContextCompat.getDrawable(this, listOf(R.drawable.ic_home, R.drawable.ic_servers, R.drawable.ic_settings)[k])!!.mutate()
             ic.setTint(col)
@@ -222,6 +220,7 @@ class MainActivity : AppCompatActivity() {
         val sel = Store.selected(this)
         val cur = ps.firstOrNull { p -> sel != null && sel in p.links } ?: ps.firstOrNull()
         curServer.text = (Store.srv(sel ?: cur?.links?.firstOrNull() ?: "")?.name ?: "") .let { if (it.isEmpty()) "" else it }
+        curServer.setTextColor(Theme.a2)
         homeList.removeAllViews()
         if (cur != null) homeList.addView(providerCard(cur, sel)) else homeList.addView(loginCard())
         serversList.removeAllViews()
@@ -249,7 +248,7 @@ class MainActivity : AppCompatActivity() {
         addView(text("Серверы появятся после входа", 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
         addView(text("Войди через Telegram и получи подписку в нашем боте", 14f, 0xFFB4BACB.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(16)) })
         addView(text("Войти через Telegram", 17f, 0xFF1A1206.toInt(), true).apply {
-            gravity = Gravity.CENTER; background = Glass.accent(context, 0xFFFFB35C.toInt(), 27f)
+            gravity = Gravity.CENTER; background = Glass.pill(context, 27f)
             layoutParams = LinearLayout.LayoutParams(-1, dp(54))
             setOnClickListener { openLogin() }
         })
@@ -278,7 +277,7 @@ class MainActivity : AppCompatActivity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(10), dp(12), dp(10))
-                if (s.link == sel) background = Glass.accent(context, 0xFFFFB35C.toInt(), 20f)
+                if (s.link == sel) background = Glass.accent(context, Theme.a1, 20f)
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) }
                 setOnClickListener {
                     Store.select(this@MainActivity, s.link)
@@ -292,7 +291,7 @@ class MainActivity : AppCompatActivity() {
             col.addView(text("VLESS · ${s.net} · ${s.sec}", 13f, 0xFFB4BACB.toInt()))
             row.addView(col)
             pings[s.link]?.let { ms ->
-                row.addView(text(if (ms < 0) "×" else "$ms мс", 13f, if (ms < 0) 0xFFFF8A7A.toInt() else 0xFFFFB35C.toInt()))
+                row.addView(text(if (ms < 0) "×" else "$ms мс", 13f, if (ms < 0) 0xFFFF8A7A.toInt() else Theme.a2))
             }
             card.addView(row)
         }
@@ -343,6 +342,94 @@ class MainActivity : AppCompatActivity() {
         setOnClickListener { onClick() }
     }
 
+    private var tapCount = 0
+    private var tapAt = 0L
+
+    private fun titleTap() {
+        val now = System.currentTimeMillis()
+        tapCount = if (now - tapAt < 1500) tapCount + 1 else 1
+        tapAt = now
+        if (tapCount >= 7) {
+            tapCount = 0
+            val on = !prefs().getBoolean("egg_unlocked", false)
+            prefs().edit().putBoolean("egg_unlocked", on).apply()
+            Toast.makeText(this, if (on) "Открыта пасхалка: «Недрочабрь мод» — в настройках" else "Пасхалка спрятана", Toast.LENGTH_LONG).show()
+            if (tab == 2) renderSettings()
+        }
+    }
+
+    /** Применяет тему к постоянным элементам и фону. */
+    private fun applyTheme() {
+        Theme.refresh(this)
+        findViewById<View>(R.id.nav).background = Glass.card(this, 34f)
+        findViewById<View>(R.id.buttonHolder).background = Glass.card(this, 200f)
+        findViewById<View>(R.id.btnBot).background = Glass.card(this, 23f)
+        findViewById<View>(R.id.loginCode).background = Glass.card(this, 20f)
+        btnTelegram.background = Glass.pill(this, 28f)
+        btnTelegram.setTextColor(Theme.onAccent())
+        findViewById<View>(R.id.aurora).invalidate()
+        val vb = findViewById<VideoBg>(R.id.videoBg)
+        val scrim = findViewById<View>(R.id.scrim)
+        if (Theme.egg) {
+            vb.visibility = View.VISIBLE; scrim.visibility = View.VISIBLE
+            vb.play("ng${Theme.girl}")
+        } else {
+            vb.stop(); vb.visibility = View.GONE; scrim.visibility = View.GONE
+        }
+        if (::tabHome.isInitialized) showTab(tab)
+    }
+
+    private fun sectionTitle(t: String) = text(t.uppercase(), 12f, 0xFF8890A6.toInt()).apply {
+        letterSpacing = 0.12f; setPadding(dp(8), dp(16), 0, dp(8))
+    }
+
+    private fun slider(title: String, key: String, def: Int, max: Int, onDone: () -> Unit = {}) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = Glass.card(context)
+        setPadding(dp(18), dp(14), dp(18), dp(8))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+        addView(text(title, 16f, Color.WHITE))
+        addView(android.widget.SeekBar(context).apply {
+            this.max = max
+            progress = prefs().getInt(key, def).coerceIn(0, max)
+            progressTintList = android.content.res.ColorStateList.valueOf(Theme.a2)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Theme.a2)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, user: Boolean) {
+                    if (!user) return
+                    prefs().edit().putInt(key, v).apply(); Theme.refresh(this@MainActivity)
+                    findViewById<View>(R.id.aurora).invalidate()
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) { onDone(); applyTheme(); renderAll() }
+            })
+        })
+    }
+
+    private fun themeChips() = android.widget.HorizontalScrollView(this).apply {
+        isHorizontalScrollBarEnabled = false
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(2), 0, dp(10)) }
+        val cur = prefs().getInt("theme", 0); val custom = prefs().getInt("hue", -1) >= 0
+        Theme.presets.forEachIndexed { i, t ->
+            row.addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(14), dp(12), dp(14), dp(10))
+                background = if (i == cur && !custom && !Theme.egg) Glass.accent(context, t.a1, 22f) else Glass.card(context, 22f)
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) }
+                addView(View(context).apply {
+                    background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(t.a1, t.a2)).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+                })
+                addView(text(t.name, 12f, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
+                setOnClickListener {
+                    prefs().edit().putInt("theme", i).putInt("hue", -1).putBoolean("egg", false).apply()
+                    applyTheme(); renderAll()
+                }
+            })
+        }
+        addView(row)
+    }
+
     private fun renderSettings() {
         settingsList.removeAllViews()
         settingsList.addView(text("Настройки", 30f, Color.WHITE, true).apply { setPadding(dp(6), 0, 0, dp(14)) })
@@ -353,14 +440,30 @@ class MainActivity : AppCompatActivity() {
         } else {
             settingsList.addView(settingsRow("Аккаунт Шаурмы", "Войти через Telegram") { openLogin() })
         }
+        settingsList.addView(sectionTitle("Оформление"))
+        settingsList.addView(themeChips())
+        settingsList.addView(slider("Свой цвет акцента", "hue", 200, 359) { prefs().edit().putBoolean("egg", false).apply() })
+        settingsList.addView(slider("Плотность стекла", "glass", 60, 100))
+        settingsList.addView(slider("Яркость фона", "blobs", 70, 100))
+        settingsList.addView(settingsRow("Живой фон", if (Theme.live) "вкл" else "выкл") {
+            prefs().edit().putBoolean("live", !Theme.live).apply(); applyTheme(); renderAll()
+        })
+        if (prefs().getBoolean("egg_unlocked", false)) {
+            settingsList.addView(settingsRow("Недрочабрь мод", if (Theme.egg) "вкл" else "выкл") {
+                prefs().edit().putBoolean("egg", !Theme.egg).apply(); applyTheme(); renderAll()
+            })
+            if (Theme.egg) settingsList.addView(settingsRow("Героиня", listOf("случайная", "1", "2", "3")[prefs().getInt("girl", 0)]) {
+                prefs().edit().putInt("girl", (prefs().getInt("girl", 0) + 1) % 4).apply(); applyTheme(); renderAll()
+            })
+        }
+        settingsList.addView(sectionTitle("Подключение"))
         settingsList.addView(settingsRow("Режим", when (prefs().getString("mode", "all")) {
-            "tg" -> "только Telegram"; "dns" -> "DNS"; else -> "все приложения" }) {
-            val next = when (prefs().getString("mode", "all")) { "all" -> "tg"; "tg" -> "dns"; else -> "all" }
+            "tg" -> "только Telegram"; else -> "все приложения" }) {
+            val next = if (prefs().getString("mode", "all") == "all") "tg" else "all"
             prefs().edit().putString("mode", next).apply()
             renderSettings()
             if (vpnState != VpnController.State.OFF) Toast.makeText(this, "Переподключи VPN, чтобы режим применился", Toast.LENGTH_LONG).show()
         })
-        settingsList.addView(settingsRow("DNS-сервер", dnsName()) { pickDns() })
         settingsList.addView(settingsRow("Логи туннеля", "открыть") { showLogs() })
         settingsList.addView(settingsRow("О приложении", "Шаурма VPN") {
             AlertDialog.Builder(this).setTitle("Шаурма VPN").setMessage("Клиент Шаурма VPN.\nВерсия ${packageManager.getPackageInfo(packageName, 0).versionName} (${BuildConfig.VERSION_CODE})").setPositiveButton("Ок", null).show()
@@ -532,11 +635,6 @@ class MainActivity : AppCompatActivity() {
     private fun onToggle() {
         if (vpnState != VpnController.State.OFF) {
             startService(Intent(this, ShaurmaVpnService::class.java).setAction(ShaurmaVpnService.ACTION_DISCONNECT))
-            return
-        }
-        if (prefs().getString("mode", "all") == "dns") {
-            val intent = VpnService.prepare(this)
-            if (intent != null) vpnPermission.launch(intent) else startVpn()
             return
         }
         if (fetching) return
@@ -742,47 +840,4 @@ class MainActivity : AppCompatActivity() {
             showTab(1)
         }
     }
-
-    // ───────────────────────── DNS ─────────────────────────
-
-    private fun dnsName() = when (prefs().getString("dns", "comss")) {
-        "comss" -> "Comss.one"
-        "cf" -> "Cloudflare"
-        "google" -> "Google"
-        else -> "свой"
-    }
-
-    private fun pickDns() {
-        val ids = listOf("comss", "cf", "google", "custom")
-        val names = arrayOf("Comss.one", "Cloudflare", "Google", "Свой адрес…")
-        AlertDialog.Builder(this)
-            .setTitle("DNS-сервер")
-            .setItems(names) { _, i ->
-                if (ids[i] != "custom") {
-                    prefs().edit().putString("dns", ids[i]).apply()
-                    renderSettings()
-                    return@setItems
-                }
-                val input = android.widget.EditText(this).apply {
-                    hint = "IP-адрес или https://…/dns-query"
-                    setSingleLine()
-                    setText(prefs().getString("dns_custom", ""))
-                    setPadding(48, 32, 48, 32)
-                }
-                AlertDialog.Builder(this)
-                    .setTitle("Свой DNS")
-                    .setView(input)
-                    .setPositiveButton("Сохранить") { _, _ ->
-                        val v = input.text.toString().trim()
-                        if (v.isNotEmpty()) {
-                            prefs().edit().putString("dns", "custom").putString("dns_custom", v).apply()
-                            renderSettings()
-                        }
-                    }
-                    .setNegativeButton("Отмена", null)
-                    .show()
-            }
-            .show()
-    }
-
 }

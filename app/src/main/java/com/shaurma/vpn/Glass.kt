@@ -21,8 +21,9 @@ class GlassDrawable(private val d: Float, private val radiusDp: Float, private v
         val h = b.height().toFloat()
         val w = b.width().toFloat()
         val tint = if (accent != 0) accent else Color.WHITE
-        val a1 = if (accent != 0) 0x40 else 0x2C
-        val a2 = if (accent != 0) 0x14 else 0x0A
+        val k = Theme.glass / 60f
+        val a1 = ((if (accent != 0) 0x44 else 0x2C) * k).toInt().coerceIn(0, 255)
+        val a2 = ((if (accent != 0) 0x16 else 0x0A) * k).toInt().coerceIn(0, 255)
         fill.shader = LinearGradient(0f, 0f, w * 0.4f, h, Color.argb(a1, Color.red(tint), Color.green(tint), Color.blue(tint)),
             Color.argb(a2, Color.red(tint), Color.green(tint), Color.blue(tint)), Shader.TileMode.CLAMP)
         edge.shader = LinearGradient(0f, 0f, w, h, intArrayOf(
@@ -53,31 +54,36 @@ class GlassDrawable(private val d: Float, private val radiusDp: Float, private v
 object Glass {
     fun card(c: Context, radius: Float = 28f) = GlassDrawable(c.resources.displayMetrics.density, radius)
     fun accent(c: Context, color: Int, radius: Float = 22f) = GlassDrawable(c.resources.displayMetrics.density, radius, color)
+
+    /** Яркая градиентная «таблетка» как у активных кнопок. */
+    fun pill(c: Context, radius: Float = 22f) = android.graphics.drawable.GradientDrawable(
+        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Theme.a1, Theme.a2)).apply {
+        cornerRadius = radius * c.resources.displayMetrics.density
+        setStroke((1.2f * c.resources.displayMetrics.density).toInt(), 0x99FFFFFF.toInt())
+    }
 }
 
 /** Живой фон: тёмная основа и медленно плывущие цветные пятна света, сквозь которые «просвечивает» стекло. */
 class AuroraView(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val blobs = listOf(
-        floatArrayOf(0.20f, 0.18f, 0.75f, 0xFF6A3DF0.toInt().toFloat(), 0.0f),
-        floatArrayOf(0.85f, 0.45f, 0.70f, 0xFF12B8A6.toInt().toFloat(), 1.7f),
-        floatArrayOf(0.30f, 0.85f, 0.80f, 0xFFFF7A3D.toInt().toFloat(), 3.4f)
-    )
+    private val pos = arrayOf(floatArrayOf(0.20f, 0.18f, 0.75f, 0.0f), floatArrayOf(0.85f, 0.45f, 0.70f, 1.7f), floatArrayOf(0.30f, 0.85f, 0.80f, 3.4f))
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat()
-        c.drawColor(0xFF070A12.toInt())
-        val t = SystemClock.uptimeMillis() / 9000.0
-        for (b in blobs) {
-            val cx = (b[0] + 0.12f * sin(t + b[4])).toFloat() * w
-            val cy = (b[1] + 0.10f * cos(t * 0.8 + b[4])).toFloat() * h
-            val rad = b[2] * w
-            val col = b[3].toInt()
-            p.shader = RadialGradient(cx, cy, rad, Color.argb(0x70, Color.red(col), Color.green(col), Color.blue(col)), Color.argb(0, Color.red(col), Color.green(col), Color.blue(col)), Shader.TileMode.CLAMP)
+        c.drawColor(Theme.base)
+        val t = if (Theme.live) SystemClock.uptimeMillis() / 9000.0 else 0.0
+        val cols = intArrayOf(Theme.b1, Theme.b2, Theme.b3)
+        val alpha = (0x90 * Theme.blobs / 100f).toInt().coerceIn(0, 255)
+        for (i in 0..2) {
+            val b = pos[i]
+            val cx = (b[0] + 0.12f * sin(t + b[3])).toFloat() * w
+            val cy = (b[1] + 0.10f * cos(t * 0.8 + b[3])).toFloat() * h
+            val col = cols[i]
+            p.shader = RadialGradient(cx, cy, b[2] * w, Color.argb(alpha, Color.red(col), Color.green(col), Color.blue(col)), Color.argb(0, Color.red(col), Color.green(col), Color.blue(col)), Shader.TileMode.CLAMP)
             c.drawRect(0f, 0f, w, h, p)
         }
         p.shader = LinearGradient(0f, 0f, 0f, h, 0x33000000, 0x66000000, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w, h, p)
-        postInvalidateOnAnimation()
+        if (Theme.live) postInvalidateOnAnimation()
     }
 }
