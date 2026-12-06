@@ -16,7 +16,7 @@
 <br><br>
 
 ![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
-![Shadowsocks](https://img.shields.io/badge/Shadowsocks-E63B2E?style=flat-square)
+![VLESS](https://img.shields.io/badge/VLESS-B8DB4A?style=flat-square)
 ![Без рекламы](https://img.shields.io/badge/%D0%91%D0%B5%D0%B7-%D1%80%D0%B5%D0%BA%D0%BB%D0%B0%D0%BC%D1%8B-D62718?style=flat-square)
 
 </div>
@@ -27,7 +27,7 @@
 
 | | |
 |---|---|
-| ⚡ **Быстро** | Лёгкий протокол Shadowsocks — минимум задержек и расхода батареи |
+| ⚡ **Быстро** | VLESS на ядре Xray, несколько каналов с автоподбором рабочего |
 | 🔒 **Безопасно** | Весь трафик шифруется, личные данные остаются при тебе |
 | 🌯 **Просто** | Одна кнопка. Шаурма крутится — значит, защита работает |
 | 🚫 **Без рекламы** | Никаких баннеров, регистраций и подписок |

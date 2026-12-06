@@ -13,8 +13,8 @@ import java.net.InetSocketAddress
 import java.net.Socket
 
 /**
- * Цепочка: приложения → TUN → hev-socks5-tunnel → локальный sslocal (127.0.0.1) → Shadowsocks-сервер.
- * Само приложение исключено из VPN, поэтому sslocal ходит к серверу напрямую, без петли.
+ * Цепочка: приложения → TUN → hev-socks5-tunnel → локальное ядро Xray (127.0.0.1) → сервер (VLESS).
+ * Само приложение исключено из VPN, поэтому Xray ходит к серверу напрямую, без петли.
  */
 class ShaurmaVpnService : VpnService() {
 
@@ -86,8 +86,9 @@ class ShaurmaVpnService : VpnService() {
             doDns(prefs0)
             return
         }
-        val linksJson = prefs0.getString("links", null)
-        val proc: Process = if (!linksJson.isNullOrEmpty() && linksJson != "[]") startXray(org.json.JSONArray(linksJson)) else startSs(prefs0)
+        val linksJson = Store.connectList(this).toString()
+        if (linksJson.isNullOrEmpty() || linksJson == "[]") throw IOException("нет серверов: добавь ключ или войди через Telegram")
+        val proc: Process = startXray(org.json.JSONArray(linksJson))
         if (stopping) return
 
         // 3. TUN-интерфейс (наше приложение в него не попадает)
@@ -157,6 +158,7 @@ class ShaurmaVpnService : VpnService() {
         Thread.sleep(1200)
         if (!TProxyService.TProxyIsRunning()) throw IOException("туннель остановился сразу после запуска")
         VpnController.statsFn = { stats() }
+        VpnController.bytesFn = { bytes() }
         VpnController.log("туннель запущен")
         Thread({
             Thread.sleep(15000)
@@ -172,7 +174,7 @@ class ShaurmaVpnService : VpnService() {
             }
         }, "shaurma-stats").apply { isDaemon = true }.start()
 
-        // Если sslocal упадёт — честно отключаемся
+        // Если ядро упадёт — честно отключаемся
         Thread({
             try {
                 proc.waitFor()
@@ -186,64 +188,6 @@ class ShaurmaVpnService : VpnService() {
 
         VpnController.connectedAt = System.currentTimeMillis()
         VpnController.state.value = VpnController.State.ON
-    }
-
-    private fun startSs(prefs0: android.content.SharedPreferences): Process {
-        val raw = prefs0.getString("key", null)
-            ?: throw IOException("Ключ не задан")
-        val key = KeyCodec.parse(raw)
-        VpnController.log("старт: метод ${key.method}")
-        VpnController.log("проверяю сервер…")
-
-        // 1. Сервер вообще отвечает?
-        try {
-            Socket().use { it.connect(InetSocketAddress(key.host, key.port), 6000) }
-        } catch (e: IOException) {
-            throw IOException("сервер недоступен")
-        }
-        if (stopping) throw IOException("отмена")
-
-        // 2. Локальный Shadowsocks-клиент
-        val cfgFile = File(filesDir, "sslocal.json")
-        cfgFile.writeText(
-            JSONObject()
-                .put("server", key.host)
-                .put("server_port", key.port)
-                .put("password", key.password)
-                .put("method", key.method)
-                .put("local_address", "127.0.0.1")
-                .put("local_port", SOCKS_PORT)
-                .put("mode", "tcp_only") // без UDP: меньше нагрузки на сервер, DNS идёт через TCP
-                .toString()
-        )
-        val bin = File(applicationInfo.nativeLibraryDir, "libsslocal.so")
-        if (!bin.exists()) throw IOException("в сборке нет libsslocal.so")
-        val proc = ProcessBuilder(bin.absolutePath, "-c", cfgFile.absolutePath)
-            .redirectErrorStream(true)
-            .start()
-        synchronized(lock) { sslocal = proc }
-        Thread {
-            try {
-                proc.inputStream.bufferedReader().forEachLine { Log.d(TAG, "sslocal: $it"); VpnController.log("sslocal: $it") }
-            } catch (_: IOException) {
-            }
-        }.apply { isDaemon = true }.start()
-
-        val deadline = System.currentTimeMillis() + 4000
-        var ready = false
-        while (!ready && !stopping && System.currentTimeMillis() < deadline) {
-            if (!isAlive(proc)) throw IOException("клиент Shadowsocks не запустился")
-            try {
-                Socket().use { it.connect(InetSocketAddress("127.0.0.1", SOCKS_PORT), 200) }
-                ready = true
-            } catch (_: IOException) {
-                Thread.sleep(100)
-            }
-        }
-        if (stopping) throw IOException("отмена")
-        if (!ready) throw IOException("клиент Shadowsocks не отвечает")
-        selfTest()
-        return proc
     }
 
     /** Пробуем ссылки панели по очереди: берём первую, через которую реально идёт трафик. */
@@ -409,6 +353,10 @@ class ShaurmaVpnService : VpnService() {
         return o
     }
 
+    private fun bytes(): LongArray = try {
+        val a = TProxyService.TProxyGetStats(); longArrayOf(a[1], a[3])
+    } catch (e: Throwable) { longArrayOf(0, 0) }
+
     private fun stats(): String = try {
         val a = TProxyService.TProxyGetStats()
         "пакеты туда ${a[0]} (${a[1]} Б), обратно ${a[2]} (${a[3]} Б)"
@@ -470,6 +418,7 @@ class ShaurmaVpnService : VpnService() {
         synchronized(lock) {
             stopping = true
             VpnController.statsFn = null
+            VpnController.bytesFn = null
             if (tunnelStarted) {
                 runCatching { TProxyService.TProxyStopService() }
                 tunnelStarted = false

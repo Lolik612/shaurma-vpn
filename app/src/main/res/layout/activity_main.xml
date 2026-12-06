@@ -1,95 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
 
-    <!-- ===== Главный экран ===== -->
-    <FrameLayout android:id="@+id/mainScreen" android:layout_width="match_parent" android:layout_height="match_parent">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_horizontal"
-            android:orientation="vertical" android:paddingTop="64dp" android:paddingBottom="40dp">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
 
-            <TextView android:id="@+id/statusText" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="@string/status_off" android:textColor="#8A8B91" android:textSize="22sp" android:textStyle="bold" />
-            <TextView android:id="@+id/timerText" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="6dp" android:minHeight="22dp" android:textColor="#6E6F78" android:textSize="15sp" />
-
-            <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-
-            <FrameLayout android:layout_width="320dp" android:layout_height="320dp">
-                <View android:id="@+id/pulse1" android:layout_width="230dp" android:layout_height="230dp" android:layout_gravity="center" android:alpha="0" android:background="@drawable/pulse" />
-                <View android:id="@+id/pulse2" android:layout_width="230dp" android:layout_height="230dp" android:layout_gravity="center" android:alpha="0" android:background="@drawable/pulse" />
-                <FrameLayout android:id="@+id/buttonHolder" android:layout_width="230dp" android:layout_height="230dp" android:layout_gravity="center"
-                    android:background="@drawable/ring" android:clickable="true" android:focusable="true">
-                    <View android:id="@+id/ringOn" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0" android:background="@drawable/ring_on" />
-                    <ImageView android:id="@+id/shaurma" android:layout_width="100dp" android:layout_height="160dp" android:layout_gravity="center"
-                        android:contentDescription="@string/app_name" android:src="@drawable/shaurma" />
-                </FrameLayout>
-            </FrameLayout>
-
-            <Space android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
-
-            <LinearLayout android:id="@+id/subCard" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginStart="20dp" android:layout_marginEnd="20dp" android:background="@drawable/card_bg" android:clickable="true"
-                android:focusable="true" android:foreground="?attr/selectableItemBackground" android:gravity="center_vertical" android:orientation="horizontal" android:padding="16dp">
-                <ImageView android:layout_width="42dp" android:layout_height="42dp" android:background="@drawable/pin_bg" android:contentDescription="@null" android:padding="10dp" android:src="@drawable/ic_star" />
-                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Подписка" android:textColor="#8A8B91" android:textSize="13sp" />
-                    <TextView android:id="@+id/subText" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Проверяем…" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+        <!-- Главная -->
+        <ScrollView android:id="@+id/tabHome" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingTop="44dp" android:paddingEnd="16dp" android:paddingBottom="16dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="6dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ШАУРМА" android:textColor="#B8DB4A" android:textSize="30sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/verText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_weight="1" android:textColor="#6E8A7A" android:textSize="14sp" />
+                    <TextView android:id="@+id/btnBot" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/row_icon" android:gravity="center" android:text="✈" android:textColor="#B8DB4A" android:textSize="22sp" />
                 </LinearLayout>
-                <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null" android:src="@drawable/ic_chevron" />
-            </LinearLayout>
-        </LinearLayout>
 
-        <ImageView android:id="@+id/gear" android:layout_width="48dp" android:layout_height="48dp" android:layout_gravity="top|end" android:layout_marginTop="40dp"
-            android:layout_marginEnd="16dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Настройки" android:padding="12dp" android:src="@drawable/ic_gear" />
+                <LinearLayout android:id="@+id/statsRow" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="horizontal" android:visibility="invisible">
+                    <TextView android:id="@+id/upText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#E6F0E9" android:textSize="17sp" />
+                    <TextView android:id="@+id/timerText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#E6F0E9" android:textSize="20sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/downText" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:textColor="#E6F0E9" android:textSize="17sp" />
+                </LinearLayout>
+
+                <FrameLayout android:layout_width="300dp" android:layout_height="300dp" android:layout_gravity="center_horizontal" android:layout_marginTop="6dp">
+                    <View android:id="@+id/pulse1" android:layout_width="210dp" android:layout_height="210dp" android:layout_gravity="center" android:alpha="0" android:background="@drawable/pulse" />
+                    <View android:id="@+id/pulse2" android:layout_width="210dp" android:layout_height="210dp" android:layout_gravity="center" android:alpha="0" android:background="@drawable/pulse" />
+                    <FrameLayout android:id="@+id/buttonHolder" android:layout_width="210dp" android:layout_height="210dp" android:layout_gravity="center" android:background="@drawable/ring" android:clickable="true" android:focusable="true">
+                        <View android:id="@+id/ringOn" android:layout_width="match_parent" android:layout_height="match_parent" android:alpha="0" android:background="@drawable/ring_on" />
+                        <ImageView android:id="@+id/shaurma" android:layout_width="92dp" android:layout_height="148dp" android:layout_gravity="center" android:contentDescription="@string/app_name" android:src="@drawable/shaurma" />
+                    </FrameLayout>
+                </FrameLayout>
+
+                <TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:text="@string/status_off" android:textColor="#8FA89A" android:textSize="22sp" />
+                <TextView android:id="@+id/curServer" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:gravity="center" android:textColor="#B8DB4A" android:textSize="15sp" />
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_marginTop="22dp" android:letterSpacing="0.12" android:text="ТЕКУЩИЙ ПРОВАЙДЕР" android:textColor="#6E8A7A" android:textSize="13sp" />
+                <LinearLayout android:id="@+id/homeList" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="vertical" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Серверы -->
+        <ScrollView android:id="@+id/tabServers" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingTop="44dp" android:paddingEnd="16dp" android:paddingBottom="16dp">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:text="Серверы" android:textColor="#FFFFFF" android:textSize="30sp" android:textStyle="bold" />
+                <TextView android:id="@+id/serversSub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:paddingStart="6dp" android:textColor="#6E8A7A" android:textSize="15sp" />
+                <LinearLayout android:id="@+id/serversList" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:orientation="vertical" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Настройки -->
+        <ScrollView android:id="@+id/tabSettings" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+            <LinearLayout android:id="@+id/settingsList" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="16dp" android:paddingTop="44dp" android:paddingEnd="16dp" android:paddingBottom="16dp" />
+        </ScrollView>
+
+        <!-- Вход через Telegram -->
+        <ScrollView android:id="@+id/loginScreen" android:layout_width="match_parent" android:layout_height="match_parent" android:background="#08100C" android:fillViewport="true" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_horizontal" android:orientation="vertical" android:paddingStart="24dp" android:paddingTop="56dp" android:paddingEnd="24dp" android:paddingBottom="32dp">
+                <ImageView android:layout_width="150dp" android:layout_height="150dp" android:contentDescription="@string/app_name" android:src="@drawable/ic_launcher_foreground" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Аккаунт Шаурмы" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" />
+                <TextView android:id="@+id/loginSub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center" android:text="Войди, чтобы получить серверы по подписке" android:textColor="#8FA89A" android:textSize="15sp" />
+                <TextView android:id="@+id/loginCode" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:background="@drawable/input_bg" android:clickable="true" android:focusable="true" android:gravity="center" android:letterSpacing="0.18" android:paddingTop="18dp" android:paddingBottom="18dp" android:textColor="#FFFFFF" android:textSize="34sp" android:textStyle="bold" android:visibility="gone" />
+                <TextView android:id="@+id/btnTelegram" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="28dp" android:background="@drawable/btn_telegram" android:clickable="true" android:focusable="true" android:gravity="center" android:text="Войти через Telegram" android:textColor="#0C1612" android:textSize="17sp" android:textStyle="bold" />
+                <TextView android:id="@+id/loginError" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center" android:textColor="#FF6A5C" android:textSize="13sp" android:visibility="gone" />
+                <TextView android:id="@+id/loginBack" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:padding="10dp" android:text="Назад" android:textColor="#8FA89A" android:textSize="15sp" />
+            </LinearLayout>
+        </ScrollView>
     </FrameLayout>
 
-    <!-- ===== Вход ===== -->
-    <ScrollView android:id="@+id/loginScreen" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:visibility="gone">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_horizontal" android:orientation="vertical"
-            android:paddingStart="24dp" android:paddingTop="56dp" android:paddingEnd="24dp" android:paddingBottom="32dp">
-            <ImageView android:layout_width="170dp" android:layout_height="170dp" android:contentDescription="@string/app_name" android:src="@drawable/ic_launcher_foreground" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Добро пожаловать" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" />
-            <TextView android:id="@+id/loginSub" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center"
-                android:text="Войди, чтобы начать" android:textColor="#8A8B91" android:textSize="15sp" />
-            <TextView android:id="@+id/loginCode" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
-                android:background="@drawable/input_bg" android:clickable="true" android:focusable="true" android:gravity="center" android:letterSpacing="0.18" android:paddingTop="18dp" android:paddingBottom="18dp"
-                android:text="" android:textColor="#FFFFFF" android:textSize="34sp" android:textStyle="bold" android:visibility="gone" />
-            <TextView android:id="@+id/btnTelegram" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="28dp"
-                android:background="@drawable/btn_telegram" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
-                android:gravity="center" android:text="Войти через Telegram" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
-            <TextView android:id="@+id/loginError" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
-                android:gravity="center" android:textColor="#FE2C55" android:textSize="13sp" android:visibility="gone" />
-        </LinearLayout>
-    </ScrollView>
-
-    <!-- ===== Настройки ===== -->
-    <ScrollView android:id="@+id/settingsScreen" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:visibility="gone">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_horizontal" android:orientation="vertical"
-            android:paddingStart="24dp" android:paddingTop="64dp" android:paddingEnd="24dp" android:paddingBottom="32dp">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Настройки" android:textColor="#FFFFFF" android:textSize="28sp" android:textStyle="bold" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:background="@drawable/card_bg" android:orientation="vertical" android:padding="18dp">
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:gravity="start"
-                android:text="Аккаунт" android:textColor="#8A8B91" android:textSize="13sp" android:textStyle="normal" />
-            <TextView android:id="@+id/setUser" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:gravity="start"
-                android:text="" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="start"
-                android:text="Подписка" android:textColor="#8A8B91" android:textSize="13sp" android:textStyle="normal" />
-            <TextView android:id="@+id/setSub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" android:gravity="start"
-                android:text="" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold" />
-            </LinearLayout>
-            <TextView android:id="@+id/setBuy" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="20dp"
-                android:background="@drawable/btn_primary" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
-                android:gravity="center" android:text="Получить подписку в боте" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold" />
-            <TextView android:id="@+id/setMode" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="12dp"
-                android:background="@drawable/btn_secondary" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
-                android:gravity="center" android:text="Режим: все приложения" android:textColor="#25F4EE" android:textSize="16sp" android:textStyle="bold" />
-            <TextView android:id="@+id/setDns" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="12dp"
-                android:background="@drawable/btn_secondary" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
-                android:gravity="center" android:text="DNS-сервер" android:textColor="#25F4EE" android:textSize="16sp" android:textStyle="bold" />
-            <TextView android:id="@+id/setLogout" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="12dp"
-                android:background="@drawable/btn_secondary" android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
-                android:gravity="center" android:text="Выйти из аккаунта" android:textColor="#25F4EE" android:textSize="16sp" android:textStyle="bold" />
-            <TextView android:id="@+id/setBack" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:clickable="true" android:focusable="true"
-                android:padding="10dp" android:text="Назад" android:textColor="#8A8B91" android:textSize="15sp" />
-        </LinearLayout>
-    </ScrollView>
-</FrameLayout>
+    <LinearLayout android:id="@+id/nav" android:layout_width="match_parent" android:layout_height="68dp" android:layout_margin="10dp" android:background="@drawable/nav_bg" android:orientation="horizontal" android:padding="6dp">
+        <TextView android:id="@+id/navHome" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="🏠\nГлавная" android:textSize="12sp" />
+        <TextView android:id="@+id/navServers" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="🖥\nСерверы" android:textSize="12sp" />
+        <TextView android:id="@+id/navSettings" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="⚙\nНастройки" android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

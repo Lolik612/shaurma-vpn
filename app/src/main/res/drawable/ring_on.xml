@@ -1,4 +1,4 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <gradient android:type="radial" android:gradientRadius="140dp" android:startColor="#66FE2C55" android:endColor="#1A25F4EE" />
-    <stroke android:width="3dp" android:color="#25F4EE" />
+    <gradient android:type="radial" android:gradientRadius="140dp" android:startColor="#66B8DB4A" android:endColor="#1AB8DB4A" />
+    <stroke android:width="6dp" android:color="#8DAA35" />
 </shape>

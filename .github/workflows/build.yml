@@ -23,15 +23,8 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Fetch Shadowsocks client (sslocal, arm64)
-        run: |
-          mkdir -p /tmp/ss app/src/main/jniLibs/arm64-v8a
-          curl -fsSL -o /tmp/ss/ss.tar.xz \
-            https://github.com/shadowsocks/shadowsocks-rust/releases/download/v1.25.0/shadowsocks-v1.25.0.aarch64-linux-android.tar.xz
-          tar -xJf /tmp/ss/ss.tar.xz -C /tmp/ss
-          SSLOCAL="$(find /tmp/ss -type f -name sslocal | head -n1)"
-          test -n "$SSLOCAL"
-          cp "$SSLOCAL" app/src/main/jniLibs/arm64-v8a/libsslocal.so
+      - name: Prepare jniLibs
+        run: mkdir -p app/src/main/jniLibs/arm64-v8a
 
       - name: Fetch Xray core (arm64)
         env:

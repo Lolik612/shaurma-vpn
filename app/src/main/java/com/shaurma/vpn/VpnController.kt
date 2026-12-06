@@ -19,6 +19,9 @@ object VpnController {
     @Volatile
     var statsFn: (() -> String)? = null
 
+    @Volatile
+    var bytesFn: (() -> LongArray)? = null
+
     private val lines = ArrayDeque<String>()
 
     fun log(msg: String) {
