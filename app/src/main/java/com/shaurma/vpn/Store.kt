@@ -34,11 +34,6 @@ object Store {
         if (!sl.isNullOrEmpty() && !p.getString("token", null).isNullOrEmpty()) {
             out += Provider(SHAURMA, "Шаурма VPN", "shaurma", "", arr(sl), p.getLong("links_ts", 0))
         }
-        val j = JSONArray(p.getString("providers", "[]"))
-        for (i in 0 until j.length()) {
-            val o = j.getJSONObject(i)
-            out += Provider(o.getString("id"), o.getString("name"), o.getString("kind"), o.optString("url"), arr(o.optString("links", "[]")), o.optLong("ts"))
-        }
         return out
     }
 

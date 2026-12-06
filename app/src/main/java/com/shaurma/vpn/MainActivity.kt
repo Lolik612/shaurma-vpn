@@ -19,7 +19,6 @@ import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -31,8 +30,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -97,10 +94,6 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Нужно разрешить VPN-подключение", Toast.LENGTH_LONG).show()
             }
         }
-
-    private val scanner = registerForActivityResult(ScanContract()) { r ->
-        r.contents?.let { addInput(it) }
-    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -212,13 +205,11 @@ class MainActivity : AppCompatActivity() {
         val cur = ps.firstOrNull { p -> sel != null && sel in p.links } ?: ps.firstOrNull()
         curServer.text = (Store.srv(sel ?: cur?.links?.firstOrNull() ?: "")?.name ?: "") .let { if (it.isEmpty()) "" else "🌯 $it" }
         homeList.removeAllViews()
-        if (cur != null) homeList.addView(providerCard(cur, sel))
-        homeList.addView(actions())
+        if (cur != null) homeList.addView(providerCard(cur, sel)) else homeList.addView(loginCard())
         serversList.removeAllViews()
         ps.forEach { serversList.addView(providerCard(it, sel)) }
-        if (ps.isEmpty()) serversList.addView(emptyView())
-        serversList.addView(actions())
-        findViewById<TextView>(R.id.serversSub).text = "${ps.sumOf { it.links.size }} серверов · ${ps.size} провайдеров"
+        if (ps.isEmpty()) serversList.addView(loginCard())
+        findViewById<TextView>(R.id.serversSub).text = "${ps.sumOf { it.links.size }} серверов"
         if (tab == 2) renderSettings()
     }
 
@@ -233,12 +224,17 @@ class MainActivity : AppCompatActivity() {
         setOnClickListener { onClick() }
     }
 
-    private fun emptyView() = LinearLayout(this).apply {
+    private fun loginCard() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-        setPadding(0, dp(40), 0, dp(24))
-        addView(text("🌯", 48f, Color.WHITE).apply { gravity = Gravity.CENTER })
-        addView(text("Нет серверов", 18f, 0xFF8FA89A.toInt()).apply { gravity = Gravity.CENTER })
-        addView(text("Вставьте ключ или ссылку на подписку,\nлибо войдите через Telegram", 14f, 0xFF6E8A7A.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
+        setBackgroundResource(R.drawable.card_bg)
+        setPadding(dp(18), dp(24), dp(18), dp(20))
+        addView(text("Серверы появятся после входа", 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+        addView(text("Войди через Telegram и получи подписку в нашем боте", 14f, 0xFF8FA89A.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(16)) })
+        addView(text("Войти через Telegram", 17f, 0xFF0C1612.toInt(), true).apply {
+            gravity = Gravity.CENTER; setBackgroundResource(R.drawable.btn_telegram)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(54))
+            setOnClickListener { openLogin() }
+        })
     }
 
     private fun providerCard(p: Provider, sel: String?): View {
@@ -285,66 +281,6 @@ class MainActivity : AppCompatActivity() {
         return card
     }
 
-    private fun actions() = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        layoutParams = LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(4); bottomMargin = dp(8) }
-        fun btn(label: String, bg: Int, w: Float, color: Int, f: () -> Unit) = TextView(this@MainActivity).apply {
-            text = label; textSize = 16f; gravity = Gravity.CENTER; setTextColor(color); setBackgroundResource(bg)
-            layoutParams = LinearLayout.LayoutParams(0, -1, w).apply { marginEnd = dp(8) }
-            setOnClickListener { f() }
-        }
-        addView(btn("＋  Добавить", R.drawable.btn_add, 1.3f, 0xFFB8DB4A.toInt()) { addDialog() })
-        addView(btn("📋  Вставить", R.drawable.btn_secondary, 1.3f, 0xFFB5C9BD.toInt()) { pasteAdd() })
-        addView(btn("▦", R.drawable.btn_secondary, 0.5f, 0xFFB5C9BD.toInt()) {
-            scanner.launch(ScanOptions().setPrompt("Наведи на QR-код с ключом").setBeepEnabled(false).setOrientationLocked(false))
-        })
-    }
-
-    // ───────────────────────── добавление / обновление ─────────────────────────
-
-    private fun addDialog() {
-        val input = EditText(this).apply {
-            hint = "vless://… или ссылка на подписку"
-            minLines = 3; gravity = Gravity.TOP
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-        }
-        AlertDialog.Builder(this).setTitle("Добавить").setView(input)
-            .setPositiveButton("Добавить") { _, _ -> addInput(input.text.toString()) }
-            .setNegativeButton("Отмена", null).show()
-    }
-
-    private fun pasteAdd() {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val t = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-        if (t.isBlank()) Toast.makeText(this, "Буфер обмена пуст", Toast.LENGTH_SHORT).show() else addInput(t)
-    }
-
-    private fun addInput(raw: String) {
-        val t = raw.trim()
-        lifecycleScope.launch {
-            try {
-                val custom = Store.providers(this@MainActivity).filter { it.id != Store.SHAURMA }.toMutableList()
-                if (t.startsWith("http://") || t.startsWith("https://")) {
-                    val links = withContext(Dispatchers.IO) { Store.fetchSub(t) }
-                    if (links.isEmpty()) throw IllegalStateException("в подписке нет VLESS-ключей")
-                    custom.removeAll { it.url == t }
-                    custom += Provider("s" + System.currentTimeMillis(), Uri.parse(t).host ?: "Подписка", "sub", t, links, System.currentTimeMillis())
-                } else {
-                    val links = Store.extractLinks(t)
-                    if (links.isEmpty()) throw IllegalStateException("не нашёл VLESS-ключей")
-                    val i = custom.indexOfFirst { it.kind == "keys" }
-                    if (i >= 0) custom[i] = custom[i].copy(links = (custom[i].links + links).distinct())
-                    else custom += Provider("keys", "Мои ключи", "keys", "", links.distinct(), System.currentTimeMillis())
-                }
-                Store.saveCustom(this@MainActivity, custom)
-                renderAll()
-                Toast.makeText(this@MainActivity, "Добавлено", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, "Не получилось: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
     private fun refreshProvider(p: Provider) {
         when (p.kind) {
             "shaurma" -> lifecycleScope.launch {
@@ -352,24 +288,13 @@ class MainActivity : AppCompatActivity() {
                     val r = withContext(Dispatchers.IO) { Api.post("/api/config", creds()) }
                     saveSub(r)
                     if (r.optBoolean("ok")) saveConn(r)
-                    else if (r.optString("error") == "no_subscription") showNoSub()
+                    else if (r.optString("error") == "no_subscription") { prefs().edit().remove("links").apply(); showNoSub() }
                     renderAll()
                 } catch (e: Exception) {
                     Toast.makeText(this@MainActivity, "Нет связи с сервером", Toast.LENGTH_SHORT).show()
                 }
             }
-            "sub" -> lifecycleScope.launch {
-                try {
-                    val links = withContext(Dispatchers.IO) { Store.fetchSub(p.url) }
-                    if (links.isEmpty()) throw IllegalStateException("пусто")
-                    val custom = Store.providers(this@MainActivity).filter { it.id != Store.SHAURMA }.map { if (it.id == p.id) it.copy(links = links, updated = System.currentTimeMillis()) else it }
-                    Store.saveCustom(this@MainActivity, custom)
-                    renderAll()
-                } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "Не удалось обновить: ${e.message ?: e.javaClass.simpleName}", Toast.LENGTH_LONG).show()
-                }
-            }
-            else -> Toast.makeText(this, "Эти ключи добавлены вручную", Toast.LENGTH_SHORT).show()
+            else -> {}
         }
     }
 
@@ -385,14 +310,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun providerMenu(p: Provider) {
-        val items = if (p.kind == "shaurma") arrayOf("Выйти из аккаунта") else arrayOf("Удалить провайдера")
-        AlertDialog.Builder(this).setTitle(p.name).setItems(items) { _, _ ->
-            if (p.kind == "shaurma") logout()
-            else {
-                Store.saveCustom(this, Store.providers(this).filter { it.id != Store.SHAURMA && it.id != p.id })
-                renderAll()
-            }
-        }.show()
+        AlertDialog.Builder(this).setTitle(p.name).setItems(arrayOf("Выйти из аккаунта")) { _, _ -> logout() }.show()
     }
 
     // ───────────────────────── настройки ─────────────────────────
@@ -427,7 +345,7 @@ class MainActivity : AppCompatActivity() {
         settingsList.addView(settingsRow("DNS-сервер", dnsName()) { pickDns() })
         settingsList.addView(settingsRow("Логи туннеля", "открыть") { showLogs() })
         settingsList.addView(settingsRow("О приложении", "Шаурма VPN") {
-            AlertDialog.Builder(this).setTitle("Шаурма VPN").setMessage("Клиент для подключения по ключам VLESS.\nВерсия ${packageManager.getPackageInfo(packageName, 0).versionName} (${BuildConfig.VERSION_CODE})").setPositiveButton("Ок", null).show()
+            AlertDialog.Builder(this).setTitle("Шаурма VPN").setMessage("Клиент Шаурма VPN.\nВерсия ${packageManager.getPackageInfo(packageName, 0).versionName} (${BuildConfig.VERSION_CODE})").setPositiveButton("Ок", null).show()
         })
         settingsList.addView(text("Сбросить настройки", 17f, 0xFFFF6A5C.toInt(), true).apply {
             gravity = Gravity.CENTER; setBackgroundResource(R.drawable.btn_danger)
@@ -625,7 +543,7 @@ class MainActivity : AppCompatActivity() {
                 renderAll()
                 if (Store.connectList(this@MainActivity).length() == 0) {
                     applyState(vpnState)
-                    Toast.makeText(this@MainActivity, "Сначала добавь сервер: ключ, подписку или войди через Telegram", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity, "Сначала войди через Telegram", Toast.LENGTH_LONG).show()
                     showTab(1)
                     return@launch
                 }
