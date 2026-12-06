@@ -56,9 +56,37 @@ class ShaurmaVpnService : VpnService() {
         super.onDestroy()
     }
 
+    private fun showNotification() {
+        try {
+            val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(android.app.NotificationChannel("vpn", "Состояние VPN", android.app.NotificationManager.IMPORTANCE_LOW))
+            }
+            val stop = android.app.PendingIntent.getService(this, 1,
+                Intent(this, ShaurmaVpnService::class.java).setAction(ACTION_DISCONNECT),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+            val open = android.app.PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+            val n = androidx.core.app.NotificationCompat.Builder(this, "vpn")
+                .setSmallIcon(R.drawable.ic_servers)
+                .setContentTitle("Службы запущены")
+                .setContentText("Шаурма VPN")
+                .setOngoing(true)
+                .setContentIntent(open)
+                .addAction(0, "Прекратить", stop)
+                .build()
+            if (android.os.Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else startForeground(1, n)
+        } catch (e: Throwable) {
+            Log.w(TAG, "notification: $e")
+        }
+    }
+
     private fun startConnect() {
         if (VpnController.state.value != VpnController.State.OFF) return
         stopping = false
+        showNotification()
         VpnController.state.value = VpnController.State.CONNECTING
         VpnController.log("нажато подключение")
         Thread({
@@ -296,6 +324,7 @@ class ShaurmaVpnService : VpnService() {
             tun?.let { runCatching { it.close() } }
             tun = null
         }
+        runCatching { stopForeground(true) }
         VpnController.state.value = VpnController.State.OFF
     }
 }

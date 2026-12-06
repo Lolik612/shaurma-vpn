@@ -1,8 +1,7 @@
 <resources>
-    <style name="Theme.Shaurma" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@drawable/bg_gradient</item>
-        <item name="android:statusBarColor">#00000000</item>
-        <item name="android:navigationBarColor">#00000000</item>
-        <item name="android:windowLightStatusBar">false</item>
+    <style name="Theme.Shaurma" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q" xmlns:tools="http://schemas.android.com/tools">false</item>
     </style>
 </resources>
