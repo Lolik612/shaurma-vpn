@@ -21,7 +21,6 @@ class ShaurmaVpnService : VpnService() {
     companion object {
         const val ACTION_CONNECT = "com.shaurma.vpn.CONNECT"
         const val ACTION_DISCONNECT = "com.shaurma.vpn.DISCONNECT"
-        private const val SOCKS_PORT = 10808
         private const val TAG = "ShaurmaVPN"
     }
 
@@ -29,6 +28,9 @@ class ShaurmaVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var sslocal: Process? = null
     private var tunnelStarted = false
+
+    @Volatile
+    private var socksPort = 10808
 
     @Volatile
     private var stopping = false
@@ -136,7 +138,7 @@ class ShaurmaVpnService : VpnService() {
               mtu: 1500
               ipv4: 198.18.0.1
             socks5:
-              port: $SOCKS_PORT
+              port: $socksPort
               address: 127.0.0.1
               udp: 'udp'
             mapdns:
@@ -198,8 +200,9 @@ class ShaurmaVpnService : VpnService() {
         for (i in 0 until minOf(links.length(), 6)) {
             if (stopping) break
             val l = try { XrayConfig.parse(links.getString(i)) } catch (e: Exception) { continue }
+            socksPort = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
             val cfg = File(filesDir, "core.json")
-            cfg.writeText(XrayConfig.build(l, SOCKS_PORT))
+            cfg.writeText(XrayConfig.build(l, socksPort))
             VpnController.log("канал ${i + 1}: ${l.params["type"] ?: "tcp"}/${l.params["security"] ?: "none"}")
             val pb = ProcessBuilder(bin.absolutePath, "run", "-c", cfg.absolutePath).redirectErrorStream(true)
             pb.environment()["XRAY_LOCATION_ASSET"] = filesDir.absolutePath
@@ -207,7 +210,7 @@ class ShaurmaVpnService : VpnService() {
             synchronized(lock) { sslocal = proc }
             Thread {
                 try {
-                    proc.inputStream.bufferedReader().forEachLine { Log.d(TAG, "core: $it") }
+                    proc.inputStream.bufferedReader().forEachLine { Log.d(TAG, "core: $it"); VpnController.log("ядро: ${it.take(160)}") }
                 } catch (_: IOException) {
                 }
             }.apply { isDaemon = true }.start()
@@ -215,7 +218,7 @@ class ShaurmaVpnService : VpnService() {
             var ready = false
             while (!ready && !stopping && System.currentTimeMillis() < deadline && isAlive(proc)) {
                 try {
-                    Socket().use { it.connect(InetSocketAddress("127.0.0.1", SOCKS_PORT), 200) }
+                    Socket().use { it.connect(InetSocketAddress("127.0.0.1", socksPort), 200) }
                     ready = true
                 } catch (_: IOException) {
                     Thread.sleep(100)
@@ -372,12 +375,12 @@ class ShaurmaVpnService : VpnService() {
             try {
                 Socket().use { s ->
                     s.soTimeout = 10000
-                    s.connect(InetSocketAddress("127.0.0.1", SOCKS_PORT), 2000)
+                    s.connect(InetSocketAddress("127.0.0.1", socksPort), 2000)
                     val o = s.getOutputStream()
                     val i = s.getInputStream()
                     o.write(byteArrayOf(5, 1, 0)); o.flush()
                     val h = ByteArray(2); readFully(i, h)
-                    if (h[1].toInt() != 0) throw IOException("SOCKS: метод не принят")
+                    if (h[0].toInt() != 5 || h[1].toInt() != 0) throw IOException("SOCKS: ответ ${h[0]},${h[1]}")
                     val hb = host.toByteArray()
                     o.write(byteArrayOf(5, 1, 0, 3, hb.size.toByte()) + hb + byteArrayOf(0, 80)); o.flush()
                     val r = ByteArray(4); readFully(i, r)
