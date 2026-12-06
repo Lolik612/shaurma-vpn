@@ -286,7 +286,7 @@ class MainActivity : AppCompatActivity() {
                     if (vpnState != VpnController.State.OFF) Toast.makeText(this@MainActivity, "Переподключись, чтобы сменить сервер", Toast.LENGTH_SHORT).show()
                 }
             }
-            row.addView(ImageView(context).apply { setImageResource(R.drawable.shaurma); setPadding(dp(8), dp(6), dp(8), dp(6)); background = Glass.card(context, 14f); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)) })
+            row.addView(ImageView(this).apply { setImageResource(R.drawable.shaurma); setPadding(dp(8), dp(6), dp(8), dp(6)); background = Glass.card(this@MainActivity, 14f); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)) })
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) } }
             col.addView(text(s.name, 17f, Color.WHITE))
             col.addView(text("VLESS · ${s.net} · ${s.sec}", 13f, 0xFFB4BACB.toInt()))
