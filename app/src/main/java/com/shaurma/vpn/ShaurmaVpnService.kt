@@ -88,6 +88,7 @@ class ShaurmaVpnService : VpnService() {
         stopping = false
         showNotification()
         VpnController.state.value = VpnController.State.CONNECTING
+        runCatching { VpnWidget.refresh(this) }
         VpnController.log("нажато подключение")
         Thread({
             try {
@@ -183,6 +184,7 @@ class ShaurmaVpnService : VpnService() {
 
         VpnController.connectedAt = System.currentTimeMillis()
         VpnController.state.value = VpnController.State.ON
+        runCatching { VpnWidget.refresh(this) }
     }
 
     /** Пробуем ссылки панели по очереди: берём первую, через которую реально идёт трафик. */
@@ -327,5 +329,6 @@ class ShaurmaVpnService : VpnService() {
         }
         runCatching { stopForeground(true) }
         VpnController.state.value = VpnController.State.OFF
+        runCatching { VpnWidget.refresh(this) }
     }
 }
