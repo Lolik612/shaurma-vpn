@@ -292,7 +292,26 @@ class ShaurmaVpnService : VpnService() {
         true
     }
 
+    /** Отправляем боту итоги сессии (время и трафик) для профиля в Telegram. */
+    private fun reportUsage(sec: Long, up: Long, down: Long) {
+        val p = getSharedPreferences("vpn", MODE_PRIVATE)
+        val u = p.getString("user", null) ?: return
+        val t = p.getString("token", null) ?: return
+        Thread {
+            runCatching {
+                Api.post("/api/usage", org.json.JSONObject().put("username", u).put("token", t)
+                    .put("seconds", sec).put("up", up).put("down", down))
+            }
+        }.start()
+    }
+
     private fun teardown() {
+        val at = VpnController.connectedAt
+        VpnController.connectedAt = 0L
+        if (at > 0) {
+            val b = runCatching { VpnController.bytesFn?.invoke() }.getOrNull()
+            reportUsage((System.currentTimeMillis() - at) / 1000, b?.getOrNull(0) ?: 0L, b?.getOrNull(1) ?: 0L)
+        }
         synchronized(lock) {
             stopping = true
             VpnController.statsFn = null

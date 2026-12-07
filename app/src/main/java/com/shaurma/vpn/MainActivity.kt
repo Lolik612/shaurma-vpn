@@ -928,6 +928,7 @@ class MainActivity : AppCompatActivity() {
                                 if (Store.providers(this@MainActivity).isEmpty()) { applyState(vpnState); renderAll(); showNoSub(); return@launch }
                             }
                             r.optString("error") == "bad_token" -> { logout(); return@launch }
+                            r.optString("error") == "banned" -> { logout(); showBanned(); applyState(vpnState); return@launch }
                         }
                     }
                 }
@@ -970,6 +971,10 @@ class MainActivity : AppCompatActivity() {
         Dlg.show(this, "Подписка не активна",
             "Возьми бесплатные 30 минут или купи подписку в нашем Telegram-боте. Не забудь указать свой юзер: ${prefs().getString("user", "")}",
             pos = "Открыть бота", onPos = { openBot() }, neg = "Закрыть")
+    }
+
+    private fun showBanned() {
+        Dlg.show(this, "Аккаунт заблокирован", "Доступ к Шаурма VPN закрыт администратором.", neg = "Ок")
     }
 
     private fun openBot() {
@@ -1018,7 +1023,9 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val r = withContext(Dispatchers.IO) { Api.post("/api/status", creds()) }
-                if (r.optString("error") == "bad_token") logout() else { saveSub(r); renderAll() }
+                if (r.optString("error") == "bad_token") logout()
+                else if (r.optString("error") == "banned") { logout(); showBanned() }
+                else { saveSub(r); renderAll() }
             } catch (_: Exception) {
             }
         }
