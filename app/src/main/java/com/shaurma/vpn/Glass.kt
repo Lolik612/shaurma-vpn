@@ -22,13 +22,13 @@ class GlassDrawable(private val d: Float, private val radiusDp: Float, private v
         val w = b.width().toFloat()
         val tint = if (accent != 0) accent else Color.WHITE
         val k = Theme.glass / 60f
-        val a1 = ((if (accent != 0) 0x44 else 0x2C) * k).toInt().coerceIn(0, 255)
+        val a1 = ((if (accent != 0) 0x50 else 0x34) * k).toInt().coerceIn(0, 255)
         val a2 = ((if (accent != 0) 0x16 else 0x0A) * k).toInt().coerceIn(0, 255)
         fill.shader = LinearGradient(0f, 0f, w * 0.4f, h, Color.argb(a1, Color.red(tint), Color.green(tint), Color.blue(tint)),
             Color.argb(a2, Color.red(tint), Color.green(tint), Color.blue(tint)), Shader.TileMode.CLAMP)
         edge.shader = LinearGradient(0f, 0f, w, h, intArrayOf(
-            if (accent != 0) Color.argb(0xCC, Color.red(accent), Color.green(accent), Color.blue(accent)) else 0xB0FFFFFF.toInt(),
-            0x10FFFFFF, 0x00FFFFFF, 0x38FFFFFF), floatArrayOf(0f, 0.4f, 0.7f, 1f), Shader.TileMode.CLAMP)
+            if (accent != 0) Color.argb(0xCC, Color.red(accent), Color.green(accent), Color.blue(accent)) else 0xD8FFFFFF.toInt(),
+            0x0CFFFFFF, 0x0CFFFFFF, 0x80FFFFFF.toInt()), floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP)
         gloss.shader = LinearGradient(0f, 0f, 0f, h * 0.55f, 0x22FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
         shadow.shader = LinearGradient(0f, h * 0.5f, 0f, h, 0x00000000, 0x33000000, Shader.TileMode.CLAMP)
     }

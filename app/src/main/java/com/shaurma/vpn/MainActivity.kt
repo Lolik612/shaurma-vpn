@@ -65,7 +65,7 @@ class MainActivity : AppCompatActivity() {
     private var loginLink: String? = null
     private lateinit var loginError: TextView
     private lateinit var loginSub: TextView
-    private lateinit var homeList: LinearLayout
+    private var bottomInset = 0
     private lateinit var serversList: LinearLayout
     private lateinit var settingsList: LinearLayout
 
@@ -113,7 +113,8 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, ins ->
             val b = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             v.setPadding(0, b.top, 0, 0)
-            findViewById<View>(R.id.nav).setPadding(0, 0, 0, b.bottom)
+            bottomInset = b.bottom
+            if (::tabHome.isInitialized) buildNav()
             ins
         }
 
@@ -138,7 +139,6 @@ class MainActivity : AppCompatActivity() {
         loginCode = findViewById(R.id.loginCode)
         loginError = findViewById(R.id.loginError)
         loginSub = findViewById(R.id.loginSub)
-        homeList = findViewById(R.id.homeList)
         serversList = findViewById(R.id.serversList)
         settingsList = findViewById(R.id.settingsList)
         askNotifications()
@@ -214,18 +214,57 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderAll() {
         val ps = Store.providers(this)
-        val sel = Store.selected(this)
-        val cur = ps.firstOrNull { p -> sel != null && sel in p.links } ?: ps.firstOrNull()
-        curServer.text = (Store.srv(sel ?: cur?.links?.firstOrNull() ?: "")?.name ?: "") .let { if (it.isEmpty()) "" else it }
-        curServer.setTextColor(Ui.accent())
-        curServer.visibility = if (prefs().getBoolean("showsrv", true)) View.VISIBLE else View.GONE
-        homeList.removeAllViews()
-        if (cur != null) homeList.addView(providerCard(cur, sel)) else homeList.addView(loginCard())
         serversList.removeAllViews()
+        val sel = Store.selected(this)
         ps.forEach { serversList.addView(providerCard(it, sel)) }
         if (ps.isEmpty()) serversList.addView(loginCard())
         findViewById<TextView>(R.id.serversSub).text = "${ps.sumOf { it.links.size }} серверов"
+        curServer.visibility = View.GONE
+        renderHome(ps, sel)
         if (tab == 2) renderSettings()
+    }
+
+    private fun gbFmt(v: Double) = String.format(Locale.getDefault(), if (v >= 100) "%.0f" else "%.1f", v)
+
+    /** Короткая главная: выбранная локация и остаток трафика. */
+    private fun renderHome(ps: List<Provider>, sel: String?) {
+        val s = Store.srv(sel ?: ps.firstOrNull()?.links?.firstOrNull() ?: "")
+        val loc = findViewById<View>(R.id.locCard)
+        loc.background = Ui.cardClick(this, 24f)
+        loc.setOnClickListener { if (s != null) showTab(1) else openLogin() }
+        findViewById<ImageView>(R.id.locIcon).apply { background = Ui.tonal(this@MainActivity); setColorFilter(Ui.onTonal()) }
+        findViewById<ImageView>(R.id.locArrow).setColorFilter(Ui.variant())
+        findViewById<TextView>(R.id.locName).apply { text = s?.name ?: "Войти через Telegram"; setTextColor(Ui.on()) }
+        findViewById<TextView>(R.id.locSub).apply {
+            val ms = s?.let { pings[it.link] }
+            text = if (s == null) "Серверы появятся после входа" else "VLESS · ${s.net}" + (if (ms != null && ms >= 0) " · $ms мс" else "") + " · сменить"
+            setTextColor(Ui.variant())
+        }
+        val traf = findViewById<View>(R.id.trafCard)
+        if (!loggedIn()) { traf.visibility = View.GONE; return }
+        traf.visibility = View.VISIBLE
+        traf.background = Ui.card(this, 24f)
+        val gb = prefs().getFloat("gb", 0f).toDouble()
+        val used = prefs().getFloat("used", 0f).toDouble()
+        val left = findViewById<TextView>(R.id.trafLeft).apply { setTextColor(Ui.on()) }
+        val right = findViewById<TextView>(R.id.trafRight).apply { setTextColor(Ui.variant()) }
+        val frac: Float
+        if (gb > 0) {
+            val rest = (gb - used).coerceAtLeast(0.0)
+            left.text = "Осталось ${gbFmt(rest)} ГБ"; right.text = "из ${gbFmt(gb)} ГБ"
+            frac = (rest / gb).toFloat().coerceIn(0f, 1f)
+        } else {
+            left.text = if (prefs().getBoolean("active", false)) "Трафик без ограничений" else "Подписка не активна"
+            right.text = if (prefs().getBoolean("active", false)) "∞" else ""
+            frac = if (prefs().getBoolean("active", false)) 1f else 0f
+        }
+        val fill = findViewById<View>(R.id.trafFill); val rest = findViewById<View>(R.id.trafRest)
+        fill.background = Ui.shape(this, 8f, Ui.accent())
+        rest.background = null
+        findViewById<View>(R.id.trafBar).background = Ui.shape(this, 8f, if (Theme.glassUi) 0x26FFFFFF else Md.surfaceHigh)
+        (fill.layoutParams as LinearLayout.LayoutParams).weight = frac
+        (rest.layoutParams as LinearLayout.LayoutParams).weight = 1f - frac
+        fill.requestLayout()
     }
 
     private fun text(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
@@ -249,6 +288,11 @@ class MainActivity : AppCompatActivity() {
         val nav = findViewById<LinearLayout>(R.id.nav)
         nav.removeAllViews()
         nav.background = Ui.nav(this)
+        (nav.layoutParams as ViewGroup.MarginLayoutParams).apply {
+            if (Theme.glassUi) { setMargins(dp(16), 0, dp(16), dp(10) + bottomInset); nav.setPadding(0, 0, 0, 0) }
+            else { setMargins(0, 0, 0, 0); nav.setPadding(0, 0, 0, bottomInset) }
+            nav.layoutParams = this
+        }
         val labels = prefs().getBoolean("navlabels", true)
         navNames.forEachIndexed { k, n ->
             val on = k == tab
@@ -267,7 +311,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = android.widget.FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
             })
             item.addView(ind)
-            if (labels) item.addView(text(n, 12f, if (on) Ui.on() else Ui.variant(), on).apply { setPadding(0, dp(4), 0, 0) })
+            if (labels) item.addView(text(n, 12f, if (on) Ui.on() else Ui.variant(), on).apply { gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER; setPadding(0, dp(4), 0, 0) })
             nav.addView(item)
         }
     }
@@ -403,20 +447,23 @@ class MainActivity : AppCompatActivity() {
         Theme.refresh(this)
         Md.refresh(this)
         val egg = Theme.egg
+        val gl = Theme.glassUi
         findViewById<View>(R.id.rootFrame).setBackgroundColor(Ui.bg())
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(if (egg) 0xFF05080F.toInt() else Md.surface))
+        if (gl) window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Theme.base))
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).let {
-            it.isAppearanceLightStatusBars = !egg && !Md.dark
-            it.isAppearanceLightNavigationBars = !egg && !Md.dark
+            it.isAppearanceLightStatusBars = !gl && !Md.dark
+            it.isAppearanceLightNavigationBars = !gl && !Md.dark
         }
-        findViewById<View>(R.id.aurora).visibility = if (egg) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.aurora).visibility = if (gl) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.aurora).invalidate()
         val sq = Md.squareBtn
         fun blob(color: Int, stroke: Int, w: Int) = android.graphics.drawable.GradientDrawable().apply {
             if (sq) cornerRadius = dp(72).toFloat() else shape = android.graphics.drawable.GradientDrawable.OVAL
             setColor(color); if (w > 0) setStroke(w, stroke)
         }
-        buttonHolder.background = if (egg) Glass.card(this, if (sq) 72f else 200f) else blob(Md.surfaceHigh, Md.outlineVariant, dp(2))
-        ringOn.background = blob(if (egg) 0x227CF0C8 else Md.primaryContainer, if (egg) 0xCC7CF0C8.toInt() else Md.primary, dp(5))
+        buttonHolder.background = if (gl) Glass.card(this, if (sq) 72f else 200f) else blob(Md.surfaceHigh, Md.outlineVariant, dp(2))
+        ringOn.background = blob(if (egg) 0x227CF0C8 else if (gl) (Md.primary and 0xFFFFFF) or 0x22000000 else Md.primaryContainer, if (egg) 0xCC7CF0C8.toInt() else Md.primary, dp(5))
         for (v in listOf(pulse1, pulse2)) v.background = blob(Color.TRANSPARENT, if (egg) 0xFF7CF0C8.toInt() else Md.primary, dp(3))
         findViewById<ImageView>(R.id.btnBot).apply { background = Ui.tonal(this@MainActivity); setColorFilter(Ui.onTonal()) }
         findViewById<View>(R.id.loginCode).background = Ui.card(this, 20f)
@@ -428,12 +475,12 @@ class MainActivity : AppCompatActivity() {
             findViewById<ImageView>(icon).apply { background = Ui.tonal(this@MainActivity); setColorFilter(Ui.onTonal()) }
         }
         for (id in listOf(R.id.titleText, R.id.upText, R.id.downText, R.id.serversTitle, R.id.loginTitle)) findViewById<TextView>(id).setTextColor(Ui.on())
-        for (id in listOf(R.id.timerText, R.id.upTotal, R.id.downTotal, R.id.lblProvider, R.id.serversSub, R.id.loginSub)) findViewById<TextView>(id).setTextColor(Ui.variant())
+        for (id in listOf(R.id.timerText, R.id.upTotal, R.id.downTotal, R.id.serversSub, R.id.loginSub)) findViewById<TextView>(id).setTextColor(Ui.variant())
         findViewById<TextView>(R.id.loginBack).apply {
             setTextColor(Ui.accent()); background = Ui.text(this@MainActivity)
             setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(20), dp(10), dp(20), dp(10))
         }
-        findViewById<View>(R.id.loginScreen).setBackgroundColor(Ui.bg().let { if (egg) 0xE6070A12.toInt() else it })
+        findViewById<View>(R.id.loginScreen).setBackgroundColor(Ui.bg().let { if (gl) (Theme.base and 0xFFFFFF) or 0xE6000000.toInt() else it })
         val vb = findViewById<VideoBg>(R.id.videoBg)
         val scrim = findViewById<View>(R.id.scrim)
         if (egg) {
@@ -603,7 +650,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun resetLook() {
         val e = prefs().edit()
-        for (k in listOf("scheme", "hue", "round", "cardstyle", "btnshape", "dense", "fscale", "navlabels", "stats", "showsrv", "anim", "haptic", "egg", "girl")) e.remove(k)
+        for (k in listOf("scheme", "hue", "round", "cardstyle", "btnshape", "dense", "fscale", "navlabels", "stats", "anim", "haptic", "egg", "girl")) e.remove(k)
         e.apply()
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES)
         recreate()
@@ -644,7 +691,7 @@ class MainActivity : AppCompatActivity() {
         settingsList.addView(group(
             switchRow(R.drawable.ic_home, "Подписи в меню", null, "navlabels", true) { applyTheme() },
             switchRow(R.drawable.ic_speed, "Статистика на главной", "скорость и трафик", "stats", true) { applyTheme() },
-            switchRow(R.drawable.ic_servers, "Сервер на главной", "название под статусом", "showsrv", true) { renderAll() },
+            switchRow(R.drawable.ic_eye, "Жидкое стекло", "полупрозрачные панели", "glass", true) { applyTheme() },
             switchRow(R.drawable.ic_play, "Анимации", "вращение и волны", "anim", true) { applyTheme() },
             switchRow(R.drawable.ic_bolt, "Вибрация", "при нажатии на кнопку", "haptic", true) { }
         ))
@@ -947,6 +994,7 @@ class MainActivity : AppCompatActivity() {
     private fun saveSub(r: JSONObject) {
         val e = prefs().edit()
         r.optString("bot").takeIf { it.isNotEmpty() }?.let { e.putString("bot", it) }
+        if (r.has("gb")) e.putFloat("gb", r.optDouble("gb", 0.0).toFloat()).putFloat("used", r.optDouble("used", 0.0).toFloat())
         if (r.has("active")) {
             e.putBoolean("active", r.optBoolean("active"))
                 .putBoolean("forever", r.optBoolean("forever"))

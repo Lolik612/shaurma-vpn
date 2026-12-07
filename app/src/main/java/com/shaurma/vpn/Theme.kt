@@ -32,6 +32,7 @@ object Theme {
     var blobs = 70; private set      // яркость фона, 0..100
     var live = true; private set     // живой фон
     var egg = false; private set
+    var glassUi = false; private set  // «жидкое стекло» (всегда в режиме Недрочабрь)
     var girl = 1; private set        // 1..3 — какая героиня сейчас на фоне
 
     private fun sp(c: Context) = c.getSharedPreferences("vpn", Context.MODE_PRIVATE)
@@ -40,6 +41,8 @@ object Theme {
         val p = sp(c)
         glass = p.getInt("glass", 60); blobs = p.getInt("blobs", 70); live = p.getBoolean("live", true)
         egg = p.getBoolean("egg", false)
+        Md.refresh(c)
+        glassUi = egg || (p.getBoolean("glass", true) && Md.dark && Md.currentId(c) != "system")
         val gi = p.getInt("girl", 0)
         if (egg) {
             girl = if (gi in 1..3) gi else (sessionGirl ?: (1..3).random().also { sessionGirl = it })
@@ -47,16 +50,11 @@ object Theme {
             a1 = g[0]; a2 = g[1]; b1 = g[2]; b2 = g[3]; b3 = g[4]; base = g[5]
             return
         }
-        val hue = p.getInt("hue", -1)
-        if (hue >= 0) {
-            a1 = Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.78f, 1f))
-            a2 = Color.HSVToColor(floatArrayOf((hue + 42f) % 360f, 0.62f, 1f))
-            b1 = a1; b2 = Color.HSVToColor(floatArrayOf((hue + 70f) % 360f, 0.8f, 0.95f)); b3 = a2
-            base = Color.HSVToColor(floatArrayOf(hue.toFloat(), 0.7f, 0.07f))
-        } else {
-            val t = presets[p.getInt("theme", 0).coerceIn(0, presets.size - 1)]
-            a1 = t.a1; a2 = t.a2; b1 = t.b1; b2 = t.b2; b3 = t.b3; base = t.base
-        }
+        val h = Md.hue(c).toFloat()
+        a1 = Md.primary
+        a2 = Color.HSVToColor(floatArrayOf((h + 30f) % 360f, 0.55f, 1f))
+        b1 = Color.HSVToColor(floatArrayOf(h, 0.85f, 0.95f)); b2 = Color.HSVToColor(floatArrayOf((h + 55f) % 360f, 0.8f, 0.9f)); b3 = Color.HSVToColor(floatArrayOf((h + 330f) % 360f, 0.8f, 0.8f))
+        base = Md.surface
     }
 
     private var sessionGirl: Int? = null

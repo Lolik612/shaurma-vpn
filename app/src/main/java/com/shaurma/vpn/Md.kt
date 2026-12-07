@@ -61,6 +61,12 @@ object Md {
 
     private fun tone(h: Int, s: Float, l: Float) = Color.HSVToColor(floatArrayOf(h.toFloat(), if (l <= 0f) 0f else 2 * (1 - l / (l + s * minOf(l, 1 - l))), l + s * minOf(l, 1 - l)))
 
+    fun hue(c: Context): Int {
+        val id = currentId(c)
+        if (id == "custom") return c.getSharedPreferences("vpn", Context.MODE_PRIVATE).getInt("hue", 28)
+        return (schemes.firstOrNull { it.id == id } ?: schemes[0]).hue
+    }
+
     fun currentId(c: Context): String {
         val id = c.getSharedPreferences("vpn", Context.MODE_PRIVATE).getString("scheme", "black") ?: "black"
         return if (id == "system" && !dynamicAvailable()) "black" else id
@@ -152,7 +158,7 @@ object Ui {
     fun circle(color: Int): GradientDrawable = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
 
     fun ripple(c: Context, content: Drawable, r: Float): Drawable {
-        val col = if (Theme.egg) 0x33FFFFFF else (Md.onSurface and 0x00FFFFFF) or 0x1F000000
+        val col = if (Theme.glassUi) 0x33FFFFFF else (Md.onSurface and 0x00FFFFFF) or 0x1F000000
         return RippleDrawable(ColorStateList.valueOf(col), content, shape(c, r, Color.WHITE))
     }
 
@@ -160,34 +166,34 @@ object Ui {
     private val FULL = 400f
 
     fun card(c: Context, r: Float = 24f): Drawable =
-        if (Theme.egg) Glass.card(c, r)
+        if (Theme.glassUi) Glass.card(c, r)
         else if (Md.outlined) shape(c, rr(r), Md.surface, Md.outline)
         else shape(c, rr(r), Md.surfaceContainer)
 
     /** Нажимаемая карточка/строка. */
     fun cardClick(c: Context, r: Float = 24f): Drawable = ripple(c, card(c, r), rr(r))
 
-    fun sel(c: Context, r: Float = 20f): Drawable = if (Theme.egg) Glass.accent(c, Theme.a1, r) else shape(c, rr(r), Md.secondaryContainer)
-    fun pill(c: Context, r: Float = 28f): Drawable = ripple(c, if (Theme.egg) Glass.pill(c, FULL) else shape(c, FULL, Md.primary), FULL)
-    fun tonal(c: Context, r: Float = 20f): Drawable = ripple(c, if (Theme.egg) Glass.card(c, FULL) else shape(c, FULL, Md.secondaryContainer), FULL)
-    fun tonalRound(c: Context, r: Float = 20f): Drawable = if (Theme.egg) Glass.card(c, r) else shape(c, rr(r), Md.secondaryContainer)
-    fun outlinedBtn(c: Context): Drawable = ripple(c, shape(c, FULL, Color.TRANSPARENT, if (Theme.egg) 0x66FFFFFF else Md.outline), FULL)
+    fun sel(c: Context, r: Float = 20f): Drawable = if (Theme.glassUi) Glass.accent(c, Theme.a1, r) else shape(c, rr(r), Md.secondaryContainer)
+    fun pill(c: Context, r: Float = 28f): Drawable = ripple(c, if (Theme.glassUi) Glass.pill(c, FULL) else shape(c, FULL, Md.primary), FULL)
+    fun tonal(c: Context, r: Float = 20f): Drawable = ripple(c, if (Theme.glassUi) Glass.card(c, FULL) else shape(c, FULL, Md.secondaryContainer), FULL)
+    fun tonalRound(c: Context, r: Float = 20f): Drawable = if (Theme.glassUi) Glass.card(c, r) else shape(c, rr(r), Md.secondaryContainer)
+    fun outlinedBtn(c: Context): Drawable = ripple(c, shape(c, FULL, Color.TRANSPARENT, if (Theme.glassUi) 0x66FFFFFF else Md.outline), FULL)
     fun text(c: Context): Drawable = ripple(c, shape(c, FULL, Color.TRANSPARENT), FULL)
-    fun danger(c: Context, r: Float = 28f): Drawable = ripple(c, if (Theme.egg) Glass.accent(c, 0xFFFF5C5C.toInt(), FULL) else shape(c, FULL, Md.errorContainer), FULL)
-    fun nav(c: Context): Drawable = if (Theme.egg) Glass.card(c, 0f) else ColorDrawableCompat(Md.surfaceContainer)
-    fun indicator(c: Context): Drawable = if (Theme.egg) Glass.accent(c, Theme.a1, FULL) else shape(c, FULL, Md.secondaryContainer)
-    fun dialog(c: Context): Drawable = if (Theme.egg) shape(c, 28f, 0xF2141824.toInt()) else shape(c, 28f, Md.surfaceHigh)
+    fun danger(c: Context, r: Float = 28f): Drawable = ripple(c, if (Theme.glassUi) Glass.accent(c, 0xFFFF5C5C.toInt(), FULL) else shape(c, FULL, Md.errorContainer), FULL)
+    fun nav(c: Context): Drawable = if (Theme.glassUi) Glass.card(c, 34f) else ColorDrawableCompat(Md.surfaceContainer)
+    fun indicator(c: Context): Drawable = if (Theme.glassUi) Glass.accent(c, Theme.a1, FULL) else shape(c, FULL, Md.secondaryContainer)
+    fun dialog(c: Context): Drawable = if (Theme.glassUi) shape(c, 28f, 0xF2141824.toInt()) else shape(c, 28f, Md.surfaceHigh)
 
     @Suppress("FunctionName")
     private fun ColorDrawableCompat(color: Int): Drawable = android.graphics.drawable.ColorDrawable(color)
 
-    fun on() = if (Theme.egg) Color.WHITE else Md.onSurface
-    fun variant() = if (Theme.egg) 0xFFB4BACB.toInt() else Md.onVariant
+    fun on() = if (Theme.glassUi) Color.WHITE else Md.onSurface
+    fun variant() = if (Theme.glassUi) 0xFFB4BACB.toInt() else Md.onVariant
     fun accent() = if (Theme.egg) Theme.a2 else Md.primary
-    fun onAccent() = if (Theme.egg) Theme.onAccent() else Md.onPrimary
-    fun onTonal() = if (Theme.egg) Color.WHITE else Md.onSecondaryContainer
-    fun onDanger() = if (Theme.egg) 0xFFFF8A7A.toInt() else Md.error
-    fun bg() = if (Theme.egg) Color.TRANSPARENT else Md.surface
+    fun onAccent() = if (Theme.glassUi) Theme.onAccent() else Md.onPrimary
+    fun onTonal() = if (Theme.glassUi) Color.WHITE else Md.onSecondaryContainer
+    fun onDanger() = if (Theme.glassUi) 0xFFFF8A7A.toInt() else Md.error
+    fun bg() = if (Theme.glassUi) Color.TRANSPARENT else Md.surface
 
     /** Круглая тональная кнопка-иконка 40dp. */
     fun iconBtn(c: Context, icon: Int, size: Int = 40, onClick: () -> Unit): ImageView = ImageView(c).apply {
