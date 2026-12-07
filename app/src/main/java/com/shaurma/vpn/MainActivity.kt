@@ -100,11 +100,10 @@ class MainActivity : AppCompatActivity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(when (getSharedPreferences("vpn", MODE_PRIVATE).getInt("night", 0)) {
-            1 -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
-            2 -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
-            else -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-        })
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+            if (Md.currentId(this) == "system") androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            else if (Md.isDarkScheme(this)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+            else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         Theme.refresh(this)
         Md.refresh(this)
@@ -113,7 +112,8 @@ class MainActivity : AppCompatActivity() {
         val rootView = findViewById<View>(R.id.root)
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootView) { v, ins ->
             val b = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            v.setPadding(0, b.top, 0, b.bottom)
+            v.setPadding(0, b.top, 0, 0)
+            findViewById<View>(R.id.nav).setPadding(0, 0, 0, b.bottom)
             ins
         }
 
@@ -142,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         serversList = findViewById(R.id.serversList)
         settingsList = findViewById(R.id.settingsList)
         askNotifications()
+        scaleXml(findViewById(R.id.rootFrame))
 
         setupAnimators()
         applyTheme()
@@ -150,9 +151,6 @@ class MainActivity : AppCompatActivity() {
 
         buttonHolder.setOnClickListener { onToggle() }
         findViewById<View>(R.id.btnBot).setOnClickListener { openBot() }
-        findViewById<View>(R.id.navHome).setOnClickListener { showTab(0) }
-        findViewById<View>(R.id.navServers).setOnClickListener { showTab(1) }
-        findViewById<View>(R.id.navSettings).setOnClickListener { showTab(2) }
         findViewById<View>(R.id.loginBack).setOnClickListener { closeLogin() }
         btnTelegram.setOnClickListener {
             val link = loginLink
@@ -195,18 +193,7 @@ class MainActivity : AppCompatActivity() {
         tabHome.visibility = if (i == 0) View.VISIBLE else View.GONE
         tabServers.visibility = if (i == 1) View.VISIBLE else View.GONE
         tabSettings.visibility = if (i == 2) View.VISIBLE else View.GONE
-        val navs = listOf(R.id.navHome, R.id.navServers, R.id.navSettings)
-        navs.forEachIndexed { k, id ->
-            val v = findViewById<TextView>(id)
-            v.background = if (k == i) Ui.sel(this, 20f) else null
-            val col = if (k == i) Ui.onTonal() else Ui.variant()
-            v.setTextColor(col)
-            val ic = androidx.core.content.ContextCompat.getDrawable(this, listOf(R.drawable.ic_home, R.drawable.ic_servers, R.drawable.ic_settings)[k])!!.mutate()
-            ic.setTint(col)
-            v.setCompoundDrawablesWithIntrinsicBounds(null, ic, null, null)
-            v.compoundDrawablePadding = dp(2)
-            v.setPadding(0, dp(8), 0, dp(6))
-        }
+        buildNav()
         backCallback.isEnabled = i != 0
         renderAll()
     }
@@ -231,6 +218,7 @@ class MainActivity : AppCompatActivity() {
         val cur = ps.firstOrNull { p -> sel != null && sel in p.links } ?: ps.firstOrNull()
         curServer.text = (Store.srv(sel ?: cur?.links?.firstOrNull() ?: "")?.name ?: "") .let { if (it.isEmpty()) "" else it }
         curServer.setTextColor(Ui.accent())
+        curServer.visibility = if (prefs().getBoolean("showsrv", true)) View.VISIBLE else View.GONE
         homeList.removeAllViews()
         if (cur != null) homeList.addView(providerCard(cur, sel)) else homeList.addView(loginCard())
         serversList.removeAllViews()
@@ -241,25 +229,58 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun text(s: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = s; textSize = size; setTextColor(color); if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+        text = s; textSize = size * Md.fs; setTextColor(color); if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
     }
 
-    private fun chip(icon: Int, onClick: () -> Unit) = ImageView(this).apply {
-        setImageResource(icon); setColorFilter(0xCCFFFFFF.toInt()); setPadding(dp(11), dp(11), dp(11), dp(11))
-        background = Ui.card(context, 21f)
-        layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(8) }
-        setOnClickListener { onClick() }
+    private fun chip(icon: Int, onClick: () -> Unit) = Ui.iconBtn(this, icon, 40, onClick).apply {
+        (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8)
+    }
+
+    private fun scaleXml(v: View) {
+        if (v is TextView && Md.fs != 1f) v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, v.textSize * Md.fs)
+        if (v is ViewGroup) for (i in 0 until v.childCount) scaleXml(v.getChildAt(i))
+    }
+
+    private val navIcons = listOf(R.drawable.ic_home, R.drawable.ic_servers, R.drawable.ic_settings)
+    private val navNames = listOf("Главная", "Серверы", "Настройки")
+
+    /** Навигация Material 3: плашка-индикатор под иконкой выбранного пункта. */
+    private fun buildNav() {
+        val nav = findViewById<LinearLayout>(R.id.nav)
+        nav.removeAllViews()
+        nav.background = Ui.nav(this)
+        val labels = prefs().getBoolean("navlabels", true)
+        navNames.forEachIndexed { k, n ->
+            val on = k == tab
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
+                setPadding(0, dp(12), 0, dp(if (labels) 12 else 16))
+                setOnClickListener { showTab(k) }
+            }
+            val ind = android.widget.FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(64), dp(32))
+                background = if (on) Ui.indicator(this@MainActivity) else null
+            }
+            ind.addView(ImageView(this).apply {
+                setImageResource(navIcons[k]); setColorFilter(if (on) Ui.onTonal() else Ui.variant())
+                layoutParams = android.widget.FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER)
+            })
+            item.addView(ind)
+            if (labels) item.addView(text(n, 12f, if (on) Ui.on() else Ui.variant(), on).apply { setPadding(0, dp(4), 0, 0) })
+            nav.addView(item)
+        }
     }
 
     private fun loginCard() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-        background = Ui.card(context)
-        setPadding(dp(18), dp(24), dp(18), dp(20))
-        addView(text("Серверы появятся после входа", 17f, Ui.on(), true).apply { gravity = Gravity.CENTER })
-        addView(text("Войди через Telegram и получи подписку в нашем боте", 14f, Ui.variant()).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(16)) })
-        addView(text("Войти через Telegram", 17f, Ui.onAccent(), true).apply {
-            gravity = Gravity.CENTER; background = Ui.pill(context, 27f)
-            layoutParams = LinearLayout.LayoutParams(-1, dp(54))
+        background = Ui.card(context, 28f)
+        setPadding(Ui.pad(context, 20), Ui.pad(context, 28), Ui.pad(context, 20), Ui.pad(context, 24))
+        addView(text("Серверы появятся после входа", 18f, Ui.on(), true).apply { gravity = Gravity.CENTER })
+        addView(text("Войди через Telegram и получи подписку в нашем боте", 14f, Ui.variant()).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
+        addView(text("Войти через Telegram", 16f, Ui.onAccent(), true).apply {
+            gravity = Gravity.CENTER; background = Ui.pill(context)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(56))
             setOnClickListener { openLogin() }
         })
     }
@@ -267,12 +288,12 @@ class MainActivity : AppCompatActivity() {
     private fun providerCard(p: Provider, sel: String?): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = Ui.card(context)
-            setPadding(dp(14), dp(14), dp(14), dp(10))
+            background = Ui.card(context, 28f)
+            setPadding(Ui.pad(context, 16), Ui.pad(context, 16), Ui.pad(context, 16), Ui.pad(context, 10))
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
         }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(text(p.name, 19f, Ui.on(), false).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f); setPadding(dp(4), 0, 0, 0) })
+        head.addView(text(p.name, 20f, Ui.on(), false).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f); setPadding(dp(4), 0, 0, 0) })
         head.addView(chip(R.drawable.ic_refresh) { refreshProvider(p) })
         head.addView(chip(R.drawable.ic_speed) { pingAll(p) })
         head.addView(chip(R.drawable.ic_more) { providerMenu(p) })
@@ -282,12 +303,13 @@ class MainActivity : AppCompatActivity() {
             p.kind == "sub" -> "Подписка по ссылке · обновлено " + SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(p.updated))
             else -> "Добавлено вручную"
         }
-        card.addView(text(info, 13f, Ui.variant()).apply { setPadding(dp(4), dp(8), 0, dp(10)) })
+        card.addView(text(info, 13f, Ui.variant()).apply { setPadding(dp(4), dp(8), 0, dp(12)) })
         p.links.mapNotNull { Store.srv(it) }.forEach { s ->
+            val on = s.link == sel
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(10), dp(12), dp(10))
-                if (s.link == sel) background = Ui.sel(context, 20f)
+                setPadding(Ui.pad(context, 10), Ui.pad(context, 10), Ui.pad(context, 14), Ui.pad(context, 10))
+                background = if (on) Ui.sel(context, 20f) else Ui.ripple(context, android.graphics.drawable.ColorDrawable(0), 20f)
                 layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) }
                 setOnClickListener {
                     Store.select(this@MainActivity, s.link)
@@ -295,14 +317,22 @@ class MainActivity : AppCompatActivity() {
                     if (vpnState != VpnController.State.OFF) Toast.makeText(this@MainActivity, "Переподключись, чтобы сменить сервер", Toast.LENGTH_SHORT).show()
                 }
             }
-            row.addView(ImageView(this).apply { setImageResource(R.drawable.shaurma); setPadding(dp(8), dp(6), dp(8), dp(6)); background = Ui.card(this@MainActivity, 14f); layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)) })
+            row.addView(ImageView(this).apply {
+                setImageResource(R.drawable.shaurma); setPadding(dp(8), dp(6), dp(8), dp(6))
+                background = if (on) Ui.card(this@MainActivity, 14f) else Ui.tonalRound(this@MainActivity, 14f)
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+            })
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) } }
-            col.addView(text(s.name, 17f, Ui.on()))
+            col.addView(text(s.name, 16f, if (on) Ui.onTonal() else Ui.on()))
             col.addView(text("VLESS · ${s.net} · ${s.sec}", 13f, Ui.variant()))
             row.addView(col)
             pings[s.link]?.let { ms ->
-                row.addView(text(if (ms < 0) "×" else "$ms мс", 13f, if (ms < 0) Ui.onDanger() else Ui.accent()))
+                row.addView(text(if (ms < 0) "×" else "$ms мс", 13f, if (ms < 0) Ui.onDanger() else Ui.accent()).apply { setPadding(dp(8), 0, 0, 0) })
             }
+            if (on) row.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_check); setColorFilter(Ui.onTonal())
+                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(8) }
+            })
             card.addView(row)
         }
         return card
@@ -337,20 +367,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun providerMenu(p: Provider) {
-        AlertDialog.Builder(this).setTitle(p.name).setItems(arrayOf("Выйти из аккаунта")) { _, _ -> logout() }.show()
+        Dlg.show(this, p.name, "Что сделать с аккаунтом?", pos = "Выйти", onPos = { logout() }, neg = "Отмена", danger = true)
     }
 
     // ───────────────────────── настройки ─────────────────────────
-
-    private fun settingsRow(title: String, value: String, onClick: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        background = Ui.card(context)
-        setPadding(dp(18), dp(18), dp(18), dp(18))
-        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
-        addView(text(title, 17f, Ui.on()).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
-        addView(text(value, 14f, Ui.variant()))
-        setOnClickListener { onClick() }
-    }
 
     private var tapCount = 0
     private var tapAt = 0L
@@ -390,28 +410,29 @@ class MainActivity : AppCompatActivity() {
             it.isAppearanceLightNavigationBars = !egg && !Md.dark
         }
         findViewById<View>(R.id.aurora).visibility = if (egg) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.nav).background = Ui.nav(this)
-        findViewById<View>(R.id.buttonHolder).background =
-            if (egg) Glass.card(this, 200f) else android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Md.surfaceHigh) }
-        ringOn.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(if (egg) 0x227CF0C8 else Md.primaryContainer)
-            setStroke(dp(5), if (egg) 0xCC7CF0C8.toInt() else Md.primary)
+        val sq = Md.squareBtn
+        fun blob(color: Int, stroke: Int, w: Int) = android.graphics.drawable.GradientDrawable().apply {
+            if (sq) cornerRadius = dp(72).toFloat() else shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(color); if (w > 0) setStroke(w, stroke)
         }
-        for (v in listOf(pulse1, pulse2)) v.background = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(Color.TRANSPARENT); setStroke(dp(3), if (egg) 0xFF7CF0C8.toInt() else Md.primary)
-        }
-        findViewById<View>(R.id.btnBot).background = Ui.tonal(this, 23f)
-        (findViewById<View>(R.id.btnBot) as ImageView).setColorFilter(Ui.onTonal())
+        buttonHolder.background = if (egg) Glass.card(this, if (sq) 72f else 200f) else blob(Md.surfaceHigh, Md.outlineVariant, dp(2))
+        ringOn.background = blob(if (egg) 0x227CF0C8 else Md.primaryContainer, if (egg) 0xCC7CF0C8.toInt() else Md.primary, dp(5))
+        for (v in listOf(pulse1, pulse2)) v.background = blob(Color.TRANSPARENT, if (egg) 0xFF7CF0C8.toInt() else Md.primary, dp(3))
+        findViewById<ImageView>(R.id.btnBot).apply { background = Ui.tonal(this@MainActivity); setColorFilter(Ui.onTonal()) }
         findViewById<View>(R.id.loginCode).background = Ui.card(this, 20f)
         findViewById<TextView>(R.id.loginCode).setTextColor(Ui.on())
-        btnTelegram.background = Ui.pill(this, 28f)
+        btnTelegram.background = Ui.pill(this)
         btnTelegram.setTextColor(Ui.onAccent())
-        findViewById<View>(R.id.upCard).background = Ui.card(this, 20f)
-        findViewById<View>(R.id.downCard).background = Ui.card(this, 20f)
+        for ((card, icon) in listOf(R.id.upCard to R.id.upIcon, R.id.downCard to R.id.downIcon)) {
+            findViewById<View>(card).background = Ui.card(this, 20f)
+            findViewById<ImageView>(icon).apply { background = Ui.tonal(this@MainActivity); setColorFilter(Ui.onTonal()) }
+        }
         for (id in listOf(R.id.titleText, R.id.upText, R.id.downText, R.id.serversTitle, R.id.loginTitle)) findViewById<TextView>(id).setTextColor(Ui.on())
-        for (id in listOf(R.id.timerText, R.id.upTotal, R.id.downTotal, R.id.lblProvider, R.id.serversSub, R.id.loginSub, R.id.loginBack)) findViewById<TextView>(id).setTextColor(Ui.variant())
+        for (id in listOf(R.id.timerText, R.id.upTotal, R.id.downTotal, R.id.lblProvider, R.id.serversSub, R.id.loginSub)) findViewById<TextView>(id).setTextColor(Ui.variant())
+        findViewById<TextView>(R.id.loginBack).apply {
+            setTextColor(Ui.accent()); background = Ui.text(this@MainActivity)
+            setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(20), dp(10), dp(20), dp(10))
+        }
         findViewById<View>(R.id.loginScreen).setBackgroundColor(Ui.bg().let { if (egg) 0xE6070A12.toInt() else it })
         val vb = findViewById<VideoBg>(R.id.videoBg)
         val scrim = findViewById<View>(R.id.scrim)
@@ -424,97 +445,258 @@ class MainActivity : AppCompatActivity() {
         if (::tabHome.isInitialized) { applyState(vpnState); showTab(tab) }
     }
 
-    private fun sectionTitle(t: String) = text(t, 14f, Ui.accent()).apply {
-        setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(8), dp(18), 0, dp(8))
+    private fun sectionTitle(t: String) = text(t, 14f, Ui.accent(), true).apply { setPadding(dp(12), dp(20), 0, dp(8)) }
+
+    private fun group(vararg rows: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = Ui.card(context, 28f)
+        setPadding(0, dp(6), 0, dp(6))
+        layoutParams = LinearLayout.LayoutParams(-1, -2)
+        rows.forEach { addView(it) }
     }
 
-    private fun seedChips() = android.widget.HorizontalScrollView(this).apply {
-        isHorizontalScrollBarEnabled = false
-        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(2), 0, dp(10)) }
-        val cur = prefs().getInt("hue", 22)
-        Md.seeds.forEach { (name, hue) ->
-            val h = hue
-            row.addView(LinearLayout(context).apply {
+    private fun chevron() = ImageView(this).apply {
+        setImageResource(R.drawable.ic_chevron); setColorFilter(Ui.variant())
+        layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+    }
+
+    private fun row(icon: Int, title: String, sub: String?, trailing: View?, onClick: (() -> Unit)?) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(Ui.pad(context, 16), Ui.pad(context, 12), Ui.pad(context, 16), Ui.pad(context, 12))
+        if (onClick != null) {
+            background = Ui.ripple(context, android.graphics.drawable.ColorDrawable(0), 20f)
+            setOnClickListener { onClick() }
+        }
+        addView(ImageView(context).apply {
+            setImageResource(icon); setColorFilter(Ui.onTonal()); setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = Ui.circle(if (Theme.egg) 0x22FFFFFF else Md.secondaryContainer)
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+        })
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(16) } }
+        col.addView(text(title, 16f, Ui.on()))
+        if (sub != null) col.addView(text(sub, 13f, Ui.variant()))
+        addView(col)
+        if (trailing != null) addView(trailing)
+    }
+
+    private fun switchRow(icon: Int, title: String, sub: String?, key: String, def: Boolean, after: () -> Unit): View {
+        val sw = androidx.appcompat.widget.SwitchCompat(this).apply {
+            isChecked = prefs().getBoolean(key, def); isClickable = false
+            val st = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+            thumbTintList = android.content.res.ColorStateList(st, intArrayOf(Ui.onAccent(), Ui.variant()))
+            trackTintList = android.content.res.ColorStateList(st, intArrayOf(Ui.accent(), if (Theme.egg) 0x33FFFFFF else Md.secondaryContainer))
+        }
+        return row(icon, title, sub, sw) {
+            sw.toggle()
+            prefs().edit().putBoolean(key, sw.isChecked).apply()
+            after()
+        }
+    }
+
+    /** Сегментированный выбор. */
+    private fun segRow(icon: Int, title: String, names: List<String>, values: List<Int>, key: String, def: Int, after: () -> Unit): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(row(icon, title, null, null, null))
+        val cur = prefs().getInt(key, def)
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(16), 0, dp(16), dp(8))
+        }
+        names.forEachIndexed { i, n ->
+            val on = values[i] == cur
+            seg.addView(text(n, 13f, if (on) Ui.onTonal() else Ui.on(), on).apply {
+                gravity = Gravity.CENTER; maxLines = 1
+                background = if (on) Ui.indicator(context) else Ui.outlinedBtn(context)
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { if (i > 0) marginStart = dp(6) }
+                setOnClickListener { prefs().edit().putInt(key, values[i]).apply(); after() }
+            })
+        }
+        box.addView(seg)
+        return box
+    }
+
+    private fun swatch(s: Md.Scheme?): IntArray {
+        val sys = s == null
+        if (sys && android.os.Build.VERSION.SDK_INT >= 31) return intArrayOf(
+            androidx.core.content.ContextCompat.getColor(this, android.R.color.system_neutral1_900),
+            androidx.core.content.ContextCompat.getColor(this, android.R.color.system_accent1_200))
+        val sc = s ?: Md.schemes[0]
+        val h = if (sc.id == "custom") prefs().getInt("hue", 28) else sc.hue
+        val prim = Color.HSVToColor(floatArrayOf(h.toFloat(), if (sc.dark) 0.55f else 0.85f, if (sc.dark) 1f else 0.75f))
+        val surf = when {
+            !sc.dark -> 0xFFF4F1EE.toInt()
+            sc.black -> Color.BLACK
+            sc.id == "graphite" -> 0xFF181A1F.toInt()
+            else -> Color.HSVToColor(floatArrayOf(h.toFloat(), 0.55f, 0.20f))
+        }
+        return intArrayOf(surf, prim)
+    }
+
+    private fun schemePicker(): View {
+        val hs = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val rowL = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(10), dp(12), dp(10)) }
+        val cur = Md.currentId(this)
+        val items = ArrayList<Md.Scheme?>(Md.schemes)
+        if (Md.dynamicAvailable()) items.add(null)
+        items.forEach { s ->
+            val id = s?.id ?: "system"
+            val on = id == cur
+            val (surf, prim) = swatch(s).let { it[0] to it[1] }
+            val ring = if (on) Ui.accent() else if (Theme.egg) 0x55FFFFFF else Md.outlineVariant
+            val col = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(dp(14), dp(12), dp(14), dp(10))
-                background = if (cur == h) Ui.sel(context, 20f) else Ui.card(context, 20f)
-                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) }
-                addView(View(context).apply {
-                    background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.HSVToColor(floatArrayOf(h.toFloat(), 0.65f, 0.95f))) }
-                    layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-                })
-                addView(text(name, 12f, if (cur == h) Ui.onTonal() else Ui.on()).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0) })
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                background = Ui.ripple(context, android.graphics.drawable.ColorDrawable(0), 16f)
+                layoutParams = LinearLayout.LayoutParams(dp(78), -2)
                 setOnClickListener {
-                    prefs().edit().putInt("hue", h).putBoolean("dynamic", false).putBoolean("egg", false).apply()
-                    applyTheme(); renderAll()
+                    prefs().edit().putString("scheme", id).putBoolean("egg", false).apply()
+                    androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+                        if (id == "system") androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                        else if (Md.schemes.first { it.id == id }.dark) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+                        else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO)
+                    applyTheme()
+                }
+            }
+            val fr = android.widget.FrameLayout(this).apply {
+                background = Ui.circle(surf).apply { setStroke(dp(if (on) 3 else 1), ring) }
+                layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
+            }
+            fr.addView(View(this).apply {
+                background = Ui.circle(prim)
+                layoutParams = android.widget.FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            })
+            if (on) fr.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_check); setColorFilter(if (Color.luminance(prim) > 0.5f) Color.BLACK else Color.WHITE)
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                layoutParams = android.widget.FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER)
+            })
+            col.addView(fr)
+            col.addView(text(s?.name ?: "Системная", 12f, if (on) Ui.on() else Ui.variant(), on).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, 0); maxLines = 1 })
+            rowL.addView(col)
+        }
+        hs.addView(rowL)
+        return hs
+    }
+
+    private fun hueRow(): View {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(row(R.drawable.ic_palette, "Оттенок", "потяни и отпусти", null, null))
+        val sb = android.widget.SeekBar(this).apply {
+            max = 359; progress = prefs().getInt("hue", 28)
+            progressTintList = android.content.res.ColorStateList.valueOf(Ui.accent())
+            thumbTintList = android.content.res.ColorStateList.valueOf(Ui.accent())
+            setPadding(dp(32), dp(4), dp(32), dp(12))
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: android.widget.SeekBar?, p: Int, u: Boolean) {}
+                override fun onStartTrackingTouch(s: android.widget.SeekBar?) {}
+                override fun onStopTrackingTouch(s: android.widget.SeekBar?) {
+                    val v = s?.progress ?: return
+                    window.decorView.post {
+                        runCatching { prefs().edit().putInt("hue", v).apply(); applyTheme() }
+                    }
                 }
             })
         }
-        addView(row)
+        box.addView(sb)
+        return box
+    }
+
+    private fun resetLook() {
+        val e = prefs().edit()
+        for (k in listOf("scheme", "hue", "round", "cardstyle", "btnshape", "dense", "fscale", "navlabels", "stats", "showsrv", "anim", "haptic", "egg", "girl")) e.remove(k)
+        e.apply()
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES)
+        recreate()
     }
 
     private fun renderSettings() {
         settingsList.removeAllViews()
-        settingsList.addView(text("Настройки", 30f, Ui.on(), true).apply { setPadding(dp(6), 0, 0, dp(14)) })
+        settingsList.addView(text("Настройки", 32f, Ui.on(), true).apply { setPadding(dp(8), 0, 0, dp(6)) })
+        settingsList.addView(sectionTitle("Аккаунт"))
         if (loggedIn()) {
-            settingsList.addView(settingsRow("Аккаунт", prefs().getString("user", "") ?: "") { logout() })
-            settingsList.addView(settingsRow("Подписка", subSummary()) { openBot() })
-            settingsList.addView(settingsRow("Купить / продлить", "в боте") { openBot() })
+            settingsList.addView(group(
+                row(R.drawable.ic_person, "Аккаунт", prefs().getString("user", "") ?: "", chevron()) {
+                    Dlg.show(this, "Выйти из аккаунта?", "Серверы пропадут из списка, подписка останется в боте.", pos = "Выйти", onPos = { logout() }, neg = "Отмена", danger = true)
+                },
+                row(R.drawable.ic_bolt, "Подписка", subSummary(), chevron()) { openBot() },
+                row(R.drawable.ic_cart, "Купить / продлить", "в боте", chevron()) { openBot() }
+            ))
         } else {
-            settingsList.addView(settingsRow("Аккаунт Шаурмы", "Войти через Telegram") { openLogin() })
+            settingsList.addView(group(row(R.drawable.ic_person, "Аккаунт Шаурмы", "Войти через Telegram", chevron()) { openLogin() }))
         }
-        settingsList.addView(sectionTitle("Оформление"))
-        settingsList.addView(settingsRow("Тема", listOf("как в системе", "светлая", "тёмная")[prefs().getInt("night", 0)]) {
-            prefs().edit().putInt("night", (prefs().getInt("night", 0) + 1) % 3).putBoolean("egg", false).apply()
-            recreate()
-        })
-        if (Md.dynamicAvailable()) settingsList.addView(settingsRow("Цвета системы (Material You)", if (prefs().getBoolean("dynamic", true) && !Theme.egg) "вкл" else "выкл") {
-            prefs().edit().putBoolean("dynamic", !prefs().getBoolean("dynamic", true)).putBoolean("egg", false).apply()
-            applyTheme(); renderAll()
-        })
-        if (!Md.dynamicAvailable() || !prefs().getBoolean("dynamic", true)) {
-            settingsList.addView(text("Цвет акцента", 14f, Ui.variant()).apply { setPadding(dp(8), dp(4), 0, dp(6)) })
-            settingsList.addView(seedChips())
-        }
+
+        settingsList.addView(sectionTitle("Цветовая схема"))
+        val schemeViews = ArrayList<View>()
+        schemeViews.add(schemePicker())
+        if (Md.currentId(this) == "custom" && !Theme.egg) schemeViews.add(hueRow())
+        settingsList.addView(group(*schemeViews.toTypedArray()))
+
+        settingsList.addView(sectionTitle("Форма и размер"))
+        settingsList.addView(group(
+            segRow(R.drawable.ic_shape, "Скругление углов", listOf("Острые", "Обычные", "Круглые"), listOf(0, 1, 2), "round", 1) { applyTheme() },
+            segRow(R.drawable.ic_shape, "Стиль карточек", listOf("Заливка", "Контур"), listOf(0, 1), "cardstyle", 0) { applyTheme() },
+            segRow(R.drawable.ic_power, "Кнопка подключения", listOf("Круг", "Квадрат"), listOf(0, 1), "btnshape", 0) { applyTheme() },
+            segRow(R.drawable.ic_tune, "Плотность", listOf("Компактно", "Обычно"), listOf(0, 1), "dense", 1) { applyTheme() },
+            segRow(R.drawable.ic_text, "Размер текста", listOf("Мелкий", "Обычный", "Крупный", "Огромный"), listOf(90, 100, 115, 130), "fscale", 100) { recreate() }
+        ))
+
+        settingsList.addView(sectionTitle("Интерфейс"))
+        settingsList.addView(group(
+            switchRow(R.drawable.ic_home, "Подписи в меню", null, "navlabels", true) { applyTheme() },
+            switchRow(R.drawable.ic_speed, "Статистика на главной", "скорость и трафик", "stats", true) { applyTheme() },
+            switchRow(R.drawable.ic_servers, "Сервер на главной", "название под статусом", "showsrv", true) { renderAll() },
+            switchRow(R.drawable.ic_play, "Анимации", "вращение и волны", "anim", true) { applyTheme() },
+            switchRow(R.drawable.ic_bolt, "Вибрация", "при нажатии на кнопку", "haptic", true) { }
+        ))
+
         if (prefs().getBoolean("egg_unlocked", false)) {
-            settingsList.addView(settingsRow("Недрочабрь мод", if (Theme.egg) "вкл" else "выкл") {
-                prefs().edit().putBoolean("egg", !Theme.egg).apply(); applyTheme(); renderAll()
+            settingsList.addView(sectionTitle("Секретное"))
+            val eggRows = ArrayList<View>()
+            eggRows.add(row(R.drawable.ic_star, "Недрочабрь мод", if (Theme.egg) "вкл" else "выкл", null) {
+                prefs().edit().putBoolean("egg", !Theme.egg).apply(); applyTheme()
             })
-            if (Theme.egg) settingsList.addView(settingsRow("Героиня", listOf("случайная", "1", "2", "3")[prefs().getInt("girl", 0)]) {
-                prefs().edit().putInt("girl", (prefs().getInt("girl", 0) + 1) % 4).apply(); applyTheme(); renderAll()
+            if (Theme.egg) eggRows.add(row(R.drawable.ic_eye, "Героиня", listOf("случайная", "1", "2", "3")[prefs().getInt("girl", 0)], null) {
+                prefs().edit().putInt("girl", (prefs().getInt("girl", 0) + 1) % 4).apply(); applyTheme()
             })
+            settingsList.addView(group(*eggRows.toTypedArray()))
         }
-        settingsList.addView(sectionTitle("Подключение"))
-        settingsList.addView(settingsRow("Режим", when (prefs().getString("mode", "all")) {
-            "tg" -> "только Telegram"; else -> "все приложения" }) {
-            val next = if (prefs().getString("mode", "all") == "all") "tg" else "all"
-            prefs().edit().putString("mode", next).apply()
-            renderSettings()
-            if (vpnState != VpnController.State.OFF) Toast.makeText(this, "Переподключи VPN, чтобы режим применился", Toast.LENGTH_LONG).show()
+
+        settingsList.addView(sectionTitle("Прочее"))
+        settingsList.addView(group(
+            row(R.drawable.ic_log, "Логи туннеля", "открыть и скопировать", chevron()) { showLogs() },
+            row(R.drawable.ic_info, "О приложении", "Шаурма VPN", chevron()) {
+                Dlg.show(this, "Шаурма VPN", "Клиент Шаурма VPN. Оформление — Material Design 3.", neg = "Ок")
+            }
+        ))
+        settingsList.addView(text("Сбросить оформление", 15f, Ui.onTonal(), true).apply {
+            gravity = Gravity.CENTER; background = Ui.tonal(context)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) }
+            setOnClickListener { resetLook() }
         })
-        settingsList.addView(settingsRow("Логи туннеля", "открыть") { showLogs() })
-        settingsList.addView(settingsRow("О приложении", "Шаурма VPN") {
-            AlertDialog.Builder(this).setTitle("Шаурма VPN").setMessage("Клиент Шаурма VPN").setPositiveButton("Ок", null).show()
-        })
-        settingsList.addView(text("Сбросить настройки", 17f, Ui.onDanger(), true).apply {
-            gravity = Gravity.CENTER; background = Ui.danger(context, 28f)
-            layoutParams = LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(8) }
+        settingsList.addView(text("Сбросить всё", 15f, Ui.onDanger(), true).apply {
+            gravity = Gravity.CENTER; background = Ui.danger(context)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8); bottomMargin = dp(8) }
             setOnClickListener {
-                AlertDialog.Builder(this@MainActivity).setTitle("Сбросить всё?").setMessage("Будут удалены серверы, подписки и вход в аккаунт.")
-                    .setPositiveButton("Сбросить") { _, _ ->
-                        startService(Intent(this@MainActivity, ShaurmaVpnService::class.java).setAction(ShaurmaVpnService.ACTION_DISCONNECT))
-                        prefs().edit().clear().apply(); pings.clear(); renderAll()
-                    }.setNegativeButton("Отмена", null).show()
+                Dlg.show(this@MainActivity, "Сбросить всё?", "Будут удалены серверы, подписки, вход в аккаунт и настройки.", pos = "Сбросить", onPos = {
+                    startService(Intent(this@MainActivity, ShaurmaVpnService::class.java).setAction(ShaurmaVpnService.ACTION_DISCONNECT))
+                    prefs().edit().clear().apply(); pings.clear()
+                    androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES)
+                    recreate()
+                }, neg = "Отмена", danger = true)
             }
         })
     }
 
     private fun showLogs() {
-        val tv = text(VpnController.dump().ifEmpty { "Журнал пуст" }, 12f, Ui.on()).apply { setPadding(dp(18), dp(12), dp(18), dp(12)); setTextIsSelectable(true) }
-        AlertDialog.Builder(this).setTitle("Логи туннеля").setView(android.widget.ScrollView(this).apply { addView(tv) })
-            .setPositiveButton("Копировать") { _, _ ->
-                (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("log", VpnController.dump()))
-            }.setNegativeButton("Закрыть", null).show()
+        val tv = text(VpnController.dump().ifEmpty { "Журнал пуст" }, 12f, Ui.on()).apply { setTextIsSelectable(true) }
+        val sv = android.widget.ScrollView(this).apply {
+            addView(tv); layoutParams = LinearLayout.LayoutParams(-1, dp(320))
+            background = Ui.card(context, 16f); setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        Dlg.show(this, "Логи туннеля", view = sv, pos = "Копировать", onPos = {
+            (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("log", VpnController.dump()))
+            Toast.makeText(this, "Скопировано", Toast.LENGTH_SHORT).show()
+        }, neg = "Закрыть")
     }
 
     private fun setupAnimators() {
@@ -535,7 +717,7 @@ class MainActivity : AppCompatActivity() {
         }
         pulseAnim1 = makePulse(pulse1, 0L)
         pulseAnim2 = makePulse(pulse2, 1300L)
-        breath.start()
+        if (Md.anim) breath.start()
     }
 
     private fun makePulse(v: View, delay: Long) = ObjectAnimator.ofPropertyValuesHolder(
@@ -552,7 +734,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setActive(active: Boolean) {
         ringOn.animate().alpha(if (active) 1f else 0f).setDuration(450).start()
-        if (active) {
+        if (active && Md.anim) {
             breath.cancel()
             buttonHolder.animate().scaleX(1f).scaleY(1f).setDuration(300).start()
             if (!pulseAnim1.isStarted) pulseAnim1.start()
@@ -565,11 +747,18 @@ class MainActivity : AppCompatActivity() {
                 p.scaleX = 1f
                 p.scaleY = 1f
             }
-            if (!breath.isStarted) breath.start()
+            if (!active && Md.anim) {
+                if (!breath.isStarted) breath.start()
+            } else {
+                breath.cancel()
+                buttonHolder.scaleX = 1f
+                buttonHolder.scaleY = 1f
+            }
         }
     }
 
     private fun startSpin() {
+        if (!Md.anim) { if (spin.isStarted) stopSpin(); return }
         stopSpinAnim?.cancel()
         stopSpinAnim = null
         if (!spin.isStarted) spin.start()
@@ -643,7 +832,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun startTimer() {
         timerJob?.cancel()
-        statsRow.visibility = View.VISIBLE
+        statsRow.visibility = if (prefs().getBoolean("stats", true)) View.VISIBLE else View.GONE
         timerText.visibility = View.VISIBLE
         val since = VpnController.connectedAt.takeIf { it > 0 } ?: System.currentTimeMillis()
         timerJob = lifecycleScope.launch {
@@ -652,8 +841,8 @@ class MainActivity : AppCompatActivity() {
                 val sec = (System.currentTimeMillis() - since) / 1000
                 timerText.text = if (sec >= 3600) String.format("%d:%02d:%02d", sec / 3600, sec % 3600 / 60, sec % 60) else String.format("%02d:%02d", sec / 60, sec % 60)
                 val now = VpnController.bytesFn?.invoke() ?: last
-                upText.text = "↑ " + speed((now[0] - last[0]).coerceAtLeast(0))
-                downText.text = "↓ " + speed((now[1] - last[1]).coerceAtLeast(0))
+                upText.text = speed((now[0] - last[0]).coerceAtLeast(0))
+                downText.text = speed((now[1] - last[1]).coerceAtLeast(0))
                 upTotal.text = size(now[0]); downTotal.text = size(now[1])
                 last = now
                 delay(1000)
@@ -671,6 +860,7 @@ class MainActivity : AppCompatActivity() {
     // ───────────────────────── подключение ─────────────────────────
 
     private fun onToggle() {
+        if (prefs().getBoolean("haptic", true)) buttonHolder.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
         if (vpnState != VpnController.State.OFF) {
             startService(Intent(this, ShaurmaVpnService::class.java).setAction(ShaurmaVpnService.ACTION_DISCONNECT))
             return
@@ -730,12 +920,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showNoSub() {
-        AlertDialog.Builder(this)
-            .setTitle("Подписка не активна")
-            .setMessage("Возьми бесплатные 30 минут или купи подписку в нашем Telegram-боте. Не забудь указать свой юзер: ${prefs().getString("user", "")}")
-            .setPositiveButton("Открыть бота") { _, _ -> openBot() }
-            .setNegativeButton("Закрыть", null)
-            .show()
+        Dlg.show(this, "Подписка не активна",
+            "Возьми бесплатные 30 минут или купи подписку в нашем Telegram-боте. Не забудь указать свой юзер: ${prefs().getString("user", "")}",
+            pos = "Открыть бота", onPos = { openBot() }, neg = "Закрыть")
     }
 
     private fun openBot() {

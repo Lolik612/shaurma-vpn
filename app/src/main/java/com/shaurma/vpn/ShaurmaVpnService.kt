@@ -128,25 +128,7 @@ class ShaurmaVpnService : VpnService() {
             .addAddress("fd00:198:18::1", 128)
             .addRoute("::", 0)
             .addDnsServer("198.18.0.2") // только DNS через прокси (mapdns в hev): запасной DNS UDP не пропустит
-        val prefs = getSharedPreferences("vpn", MODE_PRIVATE)
-        var onlyTelegram = prefs.getString("mode", "all") == "tg"
-        if (onlyTelegram) {
-            val pkgs = listOf(
-                "org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus",
-                "org.thunderdog.challegram", "nekox.messenger", "tw.nekomimi.nekogram", "uz.unnarsx.cherrygram"
-            )
-            var added = 0
-            for (pkg in pkgs) {
-                try {
-                    builder.addAllowedApplication(pkg)
-                    added++
-                } catch (_: Exception) {
-                }
-            }
-            VpnController.log("режим «только Telegram»: приложений в VPN — $added")
-            if (added == 0) onlyTelegram = false
-        }
-        if (!onlyTelegram) runCatching { builder.addDisallowedApplication(packageName) }
+        runCatching { builder.addDisallowedApplication(packageName) }
         val pfd = builder.establish() ?: throw IOException("не удалось создать VPN-интерфейс")
         synchronized(lock) { tun = pfd }
         if (stopping) {
