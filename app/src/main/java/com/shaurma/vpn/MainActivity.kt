@@ -46,6 +46,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tabHome: View
     private lateinit var tabServers: View
     private lateinit var tabSettings: View
+    private lateinit var tabStats: View
+    private lateinit var statsList: LinearLayout
     private lateinit var loginScreen: View
     private lateinit var statusText: TextView
     private lateinit var timerText: TextView
@@ -121,6 +123,8 @@ class MainActivity : AppCompatActivity() {
         tabHome = findViewById(R.id.tabHome)
         tabServers = findViewById(R.id.tabServers)
         tabSettings = findViewById(R.id.tabSettings)
+        tabStats = findViewById(R.id.tabStats)
+        statsList = findViewById(R.id.statsList)
         loginScreen = findViewById(R.id.loginScreen)
         statusText = findViewById(R.id.statusText)
         timerText = findViewById(R.id.timerText)
@@ -183,6 +187,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (loggedIn()) refreshStatus()
+        if (tab == 3) loadStats()
     }
 
     // ───────────────────────── вкладки ─────────────────────────
@@ -193,9 +198,11 @@ class MainActivity : AppCompatActivity() {
         tabHome.visibility = if (i == 0) View.VISIBLE else View.GONE
         tabServers.visibility = if (i == 1) View.VISIBLE else View.GONE
         tabSettings.visibility = if (i == 2) View.VISIBLE else View.GONE
+        tabStats.visibility = if (i == 3) View.VISIBLE else View.GONE
         buildNav()
         backCallback.isEnabled = i != 0
         renderAll()
+        if (i == 3) loadStats()
     }
 
     private fun openLogin() {
@@ -222,6 +229,7 @@ class MainActivity : AppCompatActivity() {
         curServer.visibility = View.GONE
         renderHome(ps, sel)
         if (tab == 2) renderSettings()
+        if (tab == 3) renderStats()
     }
 
     private fun gbFmt(v: Double) = String.format(Locale.getDefault(), if (v >= 100) "%.0f" else "%.1f", v)
@@ -280,8 +288,9 @@ class MainActivity : AppCompatActivity() {
         if (v is ViewGroup) for (i in 0 until v.childCount) scaleXml(v.getChildAt(i))
     }
 
-    private val navIcons = listOf(R.drawable.ic_home, R.drawable.ic_servers, R.drawable.ic_settings)
-    private val navNames = listOf("Главная", "Серверы", "Настройки")
+    private val navIcons = listOf(R.drawable.ic_home, R.drawable.ic_servers, R.drawable.ic_speed, R.drawable.ic_settings)
+    private val navNames = listOf("Главная", "Серверы", "Статистика", "Настройки")
+    private val navTabs = listOf(0, 1, 3, 2)
 
     /** Навигация Material 3: плашка-индикатор под иконкой выбранного пункта. */
     private fun buildNav() {
@@ -295,12 +304,12 @@ class MainActivity : AppCompatActivity() {
         }
         val labels = prefs().getBoolean("navlabels", true)
         navNames.forEachIndexed { k, n ->
-            val on = k == tab
+            val on = navTabs[k] == tab
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
                 setPadding(0, dp(12), 0, dp(if (labels) 12 else 16))
-                setOnClickListener { showTab(k) }
+                setOnClickListener { showTab(navTabs[k]) }
             }
             val ind = android.widget.FrameLayout(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(64), dp(32))
@@ -902,6 +911,106 @@ class MainActivity : AppCompatActivity() {
         timerJob = null
         statsRow.visibility = View.GONE
         timerText.visibility = View.INVISIBLE
+    }
+
+    // ───────────────────────── статистика ─────────────────────────
+
+    private fun loadStats() {
+        renderStats()
+        if (!loggedIn()) return
+        lifecycleScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Api.post("/api/stats", creds()) }.getOrNull() } ?: return@launch
+            when {
+                r.optBoolean("ok") -> { prefs().edit().putString("stats_json", r.toString()).apply(); saveSub(r); renderAll() }
+                r.optString("error") == "bad_token" -> logout()
+                r.optString("error") == "banned" -> { logout(); showBanned() }
+            }
+        }
+    }
+
+    private fun durText(sec: Long): String {
+        val d = sec / 86400; val h = sec % 86400 / 3600; val m = sec % 3600 / 60
+        return when { d > 0 -> "$d д $h ч"; h > 0 -> "$h ч $m мин"; else -> "$m мин" }
+    }
+
+    private fun bar(frac: Float): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        background = Ui.shape(context, 8f, if (Theme.glassUi) 0x26FFFFFF else Md.surfaceHigh)
+        layoutParams = LinearLayout.LayoutParams(-1, dp(8)).apply { topMargin = dp(10) }
+        addView(View(context).apply { background = Ui.shape(context, 8f, Ui.accent()); layoutParams = LinearLayout.LayoutParams(0, -1, frac.coerceIn(0f, 1f)) })
+        addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f - frac.coerceIn(0f, 1f)) })
+    }
+
+    private fun tile(icon: Int, value: String, label: String) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        setPadding(0, dp(6), dp(6), dp(6))
+        addView(ImageView(context).apply {
+            setImageResource(icon); setColorFilter(Ui.onTonal()); setPadding(dp(9), dp(9), dp(9), dp(9))
+            background = Ui.circle(if (Theme.glassUi) 0x22FFFFFF else Md.secondaryContainer)
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+        })
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) }
+            addView(text(value, 16f, Ui.on(), true).apply { maxLines = 1 })
+            addView(text(label, 12f, Ui.variant()))
+        })
+    }
+
+    private fun periodCard(title: String, sub: String, o: JSONObject?): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = Ui.card(context, 24f)
+            setPadding(Ui.pad(context, 16), Ui.pad(context, 14), Ui.pad(context, 16), Ui.pad(context, 10))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+        }
+        card.addView(text(title, 17f, Ui.on(), true))
+        card.addView(text(sub, 13f, Ui.variant()).apply { setPadding(0, 0, 0, dp(6)) })
+        val sec = o?.optLong("seconds") ?: 0L
+        val ses = o?.optLong("sessions") ?: 0L
+        val up = o?.optLong("up") ?: 0L
+        val dn = o?.optLong("down") ?: 0L
+        card.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
+            addView(tile(R.drawable.ic_clock, durText(sec), "время в VPN")); addView(tile(R.drawable.ic_bolt, "$ses", "подключений")) })
+        card.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL
+            addView(tile(R.drawable.ic_arrow_up, size(up), "отправлено")); addView(tile(R.drawable.ic_arrow_down, size(dn), "получено")) })
+        return card
+    }
+
+    private fun renderStats() {
+        statsList.removeAllViews()
+        statsList.addView(text("Статистика", 32f, Ui.on(), true).apply { setPadding(dp(8), 0, 0, 0) })
+        statsList.addView(text("Месяц обновляется автоматически", 15f, Ui.variant()).apply { setPadding(dp(8), 0, 0, dp(14)) })
+        if (!loggedIn()) { statsList.addView(loginCard()); return }
+        val j = runCatching { JSONObject(prefs().getString("stats_json", "") ?: "") }.getOrNull()
+        if (j == null) { statsList.addView(text("Загружаем…", 15f, Ui.variant()).apply { setPadding(dp(8), 0, 0, 0) }); return }
+        // подписка и трафик
+        val plan = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = Ui.card(context, 24f)
+            setPadding(Ui.pad(context, 16), Ui.pad(context, 14), Ui.pad(context, 16), Ui.pad(context, 16))
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+        }
+        val tier = j.optString("tier")
+        plan.addView(text(if (tier.isNotEmpty()) tier else "Подписка", 17f, Ui.on(), true))
+        plan.addView(text(subSummary(), 13f, Ui.variant()))
+        val gb = j.optDouble("gb", 0.0); val used = j.optDouble("used", 0.0)
+        if (gb > 0) {
+            val rest = (gb - used).coerceAtLeast(0.0)
+            plan.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0)
+                addView(text("Осталось ${gbFmt(rest)} ГБ", 15f, Ui.on(), true).apply { layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+                addView(text("из ${gbFmt(gb)} ГБ", 14f, Ui.variant()))
+            })
+            plan.addView(bar((rest / gb).toFloat()))
+        } else {
+            plan.addView(text("Израсходовано ${gbFmt(used)} ГБ · без лимита", 14f, Ui.on()).apply { setPadding(0, dp(10), 0, 0) })
+        }
+        statsList.addView(plan)
+        statsList.addView(periodCard(j.optJSONObject("month")?.optString("name") ?: "Этот месяц", "этот месяц", j.optJSONObject("month")))
+        statsList.addView(periodCard(j.optJSONObject("prev")?.optString("name") ?: "Прошлый месяц", "прошлый месяц", j.optJSONObject("prev")))
+        val tot = j.optJSONObject("total")
+        val last = tot?.optLong("last") ?: 0L
+        statsList.addView(periodCard("За всё время",
+            if (last > 0) "последнее подключение: " + SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(last * 1000)) else "пока без подключений", tot))
     }
 
     // ───────────────────────── подключение ─────────────────────────
