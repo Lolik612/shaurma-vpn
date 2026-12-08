@@ -36,6 +36,7 @@ class ShaurmaVpnService : VpnService() {
     private var stopping = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!Guard.check(this)) { stopSelf(); return START_NOT_STICKY } // не наша сборка — туннель не поднимаем
         when (intent?.action) {
             ACTION_CONNECT -> startConnect()
             ACTION_DISCONNECT -> {

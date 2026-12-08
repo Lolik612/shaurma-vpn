@@ -17,8 +17,18 @@ android {
         // Адрес сервера в сборку попадает только зашифрованным (расшифровка — Sx.kt); в открытом виде его в коде нет
         val apiUrl = System.getenv("API_URL")?.takeIf { it.isNotBlank() } ?: "http://78.154.103.10:13666"
         val xk = "s7!Hw#2qZk".toByteArray()
-        val apiEnc = apiUrl.toByteArray().mapIndexed { i, b -> "%02x".format((b.toInt() xor xk[i % xk.size].toInt()) and 0xFF) }.joinToString("")
-        buildConfigField("String", "API_ENC", "\"$apiEnc\"")
+        fun xorHex(s: String) = s.toByteArray().mapIndexed { i, b -> "%02x".format((b.toInt() xor xk[i % xk.size].toInt()) and 0xFF) }.joinToString("")
+        buildConfigField("String", "API_ENC", "\"${xorHex(apiUrl)}\"")
+
+        // Отпечаток ключа подписи зашивается в сборку, чтобы на старте проверить: apk собран и подписан именно нами,
+        // а не кем-то, кто разобрал и пересобрал приложение из открытых исходников под своим ключом.
+        val ks = java.security.KeyStore.getInstance("JKS")
+        file("shaurma.jks").inputStream().use { ks.load(it, "shaurma123".toCharArray()) }
+        val cert = ks.getCertificate("shaurma")
+        val sigHash = java.security.MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+            .joinToString("") { "%02x".format(it) }
+        buildConfigField("String", "SIG_ENC", "\"${xorHex(sigHash)}\"")
+        buildConfigField("String", "BOT_ENC", "\"${xorHex("https://t.me/ShawarmaVPNbot")}\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -38,6 +48,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("shaurma")
         }

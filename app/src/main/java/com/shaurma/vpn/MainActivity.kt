@@ -101,12 +101,53 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    /** Это не наша сборка (ключ подписи другой) — работать не даём, отправляем за официальной версией. */
+    private fun showUnofficial() {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            layoutParams = LinearLayout.LayoutParams(-1, -1)
+        }
+        box.addView(ImageView(this).apply {
+            setImageResource(R.drawable.shaurma)
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(90))
+        })
+        box.addView(TextView(this).apply {
+            text = "Это неофициальная версия"
+            textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(20), 0, dp(8))
+        })
+        box.addView(TextView(this).apply {
+            text = "Приложение подписано не тем ключом, которым подписывает Шаурма VPN. " +
+                "Удали его и установи заново из официального бота."
+            textSize = 15f; setTextColor(0xFFB4BACB.toInt()); gravity = Gravity.CENTER
+        })
+        box.addView(TextView(this).apply {
+            text = "Открыть бота"
+            textSize = 16f; setTextColor(Color.BLACK); gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat(); setColor(0xFFFFB26B.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(-2, dp(52)).apply { topMargin = dp(28) }
+            setPadding(dp(28), 0, dp(28), 0)
+            setOnClickListener {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Sx.d(BuildConfig.BOT_ENC)))) }
+            }
+        })
+        setContentView(box)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!Guard.check(this)) { showUnofficial(); return }
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
             if (Md.currentId(this) == "system") androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             else if (Md.isDarkScheme(this)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
             else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO)
-        super.onCreate(savedInstanceState)
         Theme.refresh(this)
         Md.refresh(this)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -224,7 +265,7 @@ class MainActivity : AppCompatActivity() {
         serversList.removeAllViews()
         val sel = Store.selected(this)
         ps.forEach { serversList.addView(providerCard(it, sel)) }
-        if (ps.isEmpty()) serversList.addView(loginCard())
+        if (ps.isEmpty()) serversList.addView(if (loggedIn()) noSubCard() else loginCard())
         findViewById<TextView>(R.id.serversSub).text = "${ps.sumOf { it.links.size }} серверов"
         curServer.visibility = View.GONE
         renderHome(ps, sel)
@@ -237,15 +278,18 @@ class MainActivity : AppCompatActivity() {
     /** Короткая главная: выбранная локация и остаток трафика. */
     private fun renderHome(ps: List<Provider>, sel: String?) {
         val s = Store.srv(sel ?: ps.firstOrNull()?.links?.firstOrNull() ?: "")
+        val in_ = loggedIn()
         val loc = findViewById<View>(R.id.locCard)
         loc.background = Ui.cardClick(this, 24f)
-        loc.setOnClickListener { if (s != null) showTab(1) else openLogin() }
+        loc.setOnClickListener { if (s != null) showTab(1) else if (in_) openBot() else openLogin() }
         findViewById<ImageView>(R.id.locIcon).apply { background = Ui.tonal(this@MainActivity); setColorFilter(Ui.onTonal()) }
         findViewById<ImageView>(R.id.locArrow).setColorFilter(Ui.variant())
-        findViewById<TextView>(R.id.locName).apply { text = s?.name ?: "Войти через Telegram"; setTextColor(Ui.on()) }
+        findViewById<TextView>(R.id.locName).apply { text = s?.name ?: (if (in_) "Нет подписки" else "Войти через Telegram"); setTextColor(Ui.on()) }
         findViewById<TextView>(R.id.locSub).apply {
             val ms = s?.let { pings[it.link] }
-            text = if (s == null) "Серверы появятся после входа" else "VLESS · ${s.net}" + (if (ms != null && ms >= 0) " · $ms мс" else "") + " · сменить"
+            text = when { s != null -> "VLESS · ${s.net}" + (if (ms != null && ms >= 0) " · $ms мс" else "") + " · сменить"
+                in_ -> "Нажми, чтобы открыть бота и получить доступ"
+                else -> "Серверы появятся после входа" }
             setTextColor(Ui.variant())
         }
         val traf = findViewById<View>(R.id.trafCard)
@@ -335,6 +379,20 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER; background = Ui.pill(context)
             layoutParams = LinearLayout.LayoutParams(-1, dp(56))
             setOnClickListener { openLogin() }
+        })
+    }
+
+    /** Показывается, когда вход уже выполнен, но подписки/триала ещё нет — не путать с экраном входа. */
+    private fun noSubCard() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        background = Ui.card(context, 28f)
+        setPadding(Ui.pad(context, 20), Ui.pad(context, 28), Ui.pad(context, 20), Ui.pad(context, 24))
+        addView(text("Подписка пока не активна", 18f, Ui.on(), true).apply { gravity = Gravity.CENTER })
+        addView(text("Возьми бесплатные 30 минут или купи подписку в нашем боте", 14f, Ui.variant()).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
+        addView(text("Открыть бота", 16f, Ui.onAccent(), true).apply {
+            gravity = Gravity.CENTER; background = Ui.pill(context)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(56))
+            setOnClickListener { openBot() }
         })
     }
 
@@ -1128,13 +1186,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Вызывается при каждом возврате в приложение: подтягивает и статус подписки, и список серверов —
+     * иначе после покупки/триала в боте приложение так и показывает "нет подписки", пока его не перезапустят. */
     private fun refreshStatus() {
         lifecycleScope.launch {
             try {
-                val r = withContext(Dispatchers.IO) { Api.post("/api/status", creds()) }
-                if (r.optString("error") == "bad_token") logout()
-                else if (r.optString("error") == "banned") { logout(); showBanned() }
-                else { saveSub(r); renderAll() }
+                val r = withContext(Dispatchers.IO) { Api.post("/api/config", creds()) }
+                when {
+                    r.optString("error") == "bad_token" -> logout()
+                    r.optString("error") == "banned" -> { logout(); showBanned() }
+                    else -> {
+                        saveSub(r)
+                        if (r.optBoolean("ok")) runCatching { saveConn(r) }
+                        else if (r.optString("error") == "no_subscription") prefs().edit().remove("links").apply()
+                        renderAll()
+                    }
+                }
             } catch (_: Exception) {
             }
         }
