@@ -1,3 +1,6 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -22,11 +25,11 @@ android {
 
         // Отпечаток ключа подписи зашивается в сборку, чтобы на старте проверить: apk собран и подписан именно нами,
         // а не кем-то, кто разобрал и пересобрал приложение из открытых исходников под своим ключом.
-        val ks = java.security.KeyStore.getInstance("JKS")
+        val ks = KeyStore.getInstance("JKS")
         file("shaurma.jks").inputStream().use { ks.load(it, "shaurma123".toCharArray()) }
         val cert = ks.getCertificate("shaurma")
-        val sigHash = java.security.MessageDigest.getInstance("SHA-256").digest(cert.encoded)
-            .joinToString("") { "%02x".format(it) }
+        val sigHash = MessageDigest.getInstance("SHA-256").digest(cert.encoded)
+            .joinToString("") { b -> "%02x".format(b) }
         buildConfigField("String", "SIG_ENC", "\"${xorHex(sigHash)}\"")
         buildConfigField("String", "BOT_ENC", "\"${xorHex("https://t.me/ShawarmaVPNbot")}\"")
 
