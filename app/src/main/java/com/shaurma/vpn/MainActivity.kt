@@ -141,9 +141,57 @@ class MainActivity : AppCompatActivity() {
         setContentView(box)
     }
 
+    /** Версия устарела (новая лежит на GitHub) — просим обновиться через бота, дальше не пускаем. */
+    private fun showOutdated() {
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            layoutParams = LinearLayout.LayoutParams(-1, -1)
+        }
+        box.addView(ImageView(this).apply {
+            setImageResource(R.drawable.shaurma)
+            layoutParams = LinearLayout.LayoutParams(dp(72), dp(90))
+        })
+        box.addView(TextView(this).apply {
+            text = "Вышло обновление"
+            textSize = 22f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(20), 0, dp(8))
+        })
+        box.addView(TextView(this).apply {
+            text = "Эта версия Шаурма VPN устарела. Обнови приложение через бота, чтобы продолжить пользоваться."
+            textSize = 15f; setTextColor(0xFFB4BACB.toInt()); gravity = Gravity.CENTER
+        })
+        box.addView(TextView(this).apply {
+            text = "Открыть бота"
+            textSize = 16f; setTextColor(Color.BLACK); gravity = Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat(); setColor(0xFFFFB26B.toInt())
+            }
+            layoutParams = LinearLayout.LayoutParams(-2, dp(52)).apply { topMargin = dp(28) }
+            setPadding(dp(28), 0, dp(28), 0)
+            setOnClickListener {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Sx.d(BuildConfig.BOT_ENC)))) }
+            }
+        })
+        setContentView(box)
+    }
+
+    /** Фоном сверяем версию с последним релизом на GitHub; если устарели — блокируем экраном выше. Сеть недоступна/сбой — молчим. */
+    private fun checkUpdate() {
+        lifecycleScope.launch {
+            val latest = withContext(Dispatchers.IO) { runCatching { Api.latestVersion() }.getOrNull() }
+            if (latest != null && latest > BuildConfig.VERSION_CODE) showOutdated()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!Guard.check(this)) { showUnofficial(); return }
+        checkUpdate()
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
             if (Md.currentId(this) == "system") androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
             else if (Md.isDarkScheme(this)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
@@ -456,7 +504,7 @@ class MainActivity : AppCompatActivity() {
                     val r = withContext(Dispatchers.IO) { Api.post("/api/config", creds()) }
                     saveSub(r)
                     if (r.optBoolean("ok")) saveConn(r)
-                    else if (r.optString("error") == "no_subscription") { prefs().edit().remove("links").apply(); showNoSub() }
+                    else if (r.optString("error") == "no_subscription") { prefs().edit().remove("links").remove("servers").apply(); showNoSub() }
                     renderAll()
                 } catch (e: Exception) {
                     Toast.makeText(this@MainActivity, "Нет связи с сервером", Toast.LENGTH_SHORT).show()
@@ -1091,7 +1139,7 @@ class MainActivity : AppCompatActivity() {
                         when {
                             r.optBoolean("ok") -> saveConn(r)
                             r.optString("error") == "no_subscription" -> {
-                                prefs().edit().remove("links").apply()
+                                prefs().edit().remove("links").remove("servers").apply()
                                 if (Store.providers(this@MainActivity).isEmpty()) { applyState(vpnState); renderAll(); showNoSub(); return@launch }
                             }
                             r.optString("error") == "bad_token" -> { logout(); return@launch }
@@ -1102,7 +1150,9 @@ class MainActivity : AppCompatActivity() {
                 renderAll()
                 if (Store.connectList(this@MainActivity).length() == 0) {
                     applyState(vpnState)
-                    Toast.makeText(this@MainActivity, "Сначала войди через Telegram", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this@MainActivity,
+                        if (loggedIn()) "Нет доступных серверов — проверь подписку в боте" else "Сначала войди через Telegram",
+                        Toast.LENGTH_LONG).show()
                     showTab(1)
                     return@launch
                 }
@@ -1127,6 +1177,9 @@ class MainActivity : AppCompatActivity() {
         val links = j.optJSONArray("links")?.toString() ?: "[]"
         val e = prefs().edit()
         if (links != "[]") e.putString("links", links).putLong("links_ts", System.currentTimeMillis()) else e.remove("links")
+        // список купленных серверов приходит открытым полем (не в замаскированном блоке) — используем для фильтрации
+        val servers = r.optJSONArray("servers")
+        if (servers != null) e.putString("servers", servers.toString()) else e.remove("servers")
         e.apply()
     }
 
@@ -1198,7 +1251,7 @@ class MainActivity : AppCompatActivity() {
                     else -> {
                         saveSub(r)
                         if (r.optBoolean("ok")) runCatching { saveConn(r) }
-                        else if (r.optString("error") == "no_subscription") prefs().edit().remove("links").apply()
+                        else if (r.optString("error") == "no_subscription") prefs().edit().remove("links").remove("servers").apply()
                         renderAll()
                     }
                 }
@@ -1209,7 +1262,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun logout() {
         startService(Intent(this, ShaurmaVpnService::class.java).setAction(ShaurmaVpnService.ACTION_DISCONNECT))
-        prefs().edit().remove("user").remove("token").remove("links").remove("active").remove("forever").remove("expires").apply()
+        prefs().edit().remove("user").remove("token").remove("links").remove("servers").remove("active").remove("forever").remove("expires").apply()
         loginJob?.cancel()
         renderAll()
     }

@@ -32,9 +32,31 @@ object Store {
         val p = sp(c)
         val sl = p.getString("links", null)
         if (!sl.isNullOrEmpty() && !p.getString("token", null).isNullOrEmpty()) {
-            out += Provider(SHAURMA, "Шаурма VPN", "shaurma", "", arr(sl), p.getLong("links_ts", 0))
+            out += Provider(SHAURMA, "Шаурма VPN", "shaurma", "", filterByServers(c, arr(sl)), p.getLong("links_ts", 0))
         }
         return out
+    }
+
+    /**
+     * Бот отдаёт все ссылки из общей подписки, но показывать нужно только те сервера, которые куплены
+     * (поле "servers" в /api/config — список {id, name, match:[ключевые слова]}). Если бот не прислал
+     * это поле (старая версия бота) или купленных серверов нет совсем — ничего не фильтруем.
+     */
+    private fun filterByServers(c: Context, links: List<String>): List<String> {
+        val raw = sp(c).getString("servers", null) ?: return links
+        val keywords = try {
+            val j = JSONArray(raw)
+            (0 until j.length()).flatMap { i ->
+                val o = j.getJSONObject(i)
+                val m = o.optJSONArray("match")
+                if (m != null) (0 until m.length()).map { m.getString(it).lowercase() } else listOf(o.optString("name").lowercase())
+            }
+        } catch (_: Exception) {
+            return links
+        }
+        if (keywords.isEmpty()) return links
+        val filtered = links.filter { link -> val nm = (srv(link)?.name ?: "").lowercase(); keywords.any { nm.contains(it) } }
+        return filtered.ifEmpty { links }  // не нашли совпадений по именам — лучше показать всё, чем ничего
     }
 
     private fun arr(s: String): List<String> {
