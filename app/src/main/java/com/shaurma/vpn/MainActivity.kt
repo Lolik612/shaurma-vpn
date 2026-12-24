@@ -438,7 +438,7 @@ class MainActivity : AppCompatActivity() {
         background = Ui.card(context, 28f)
         setPadding(Ui.pad(context, 20), Ui.pad(context, 28), Ui.pad(context, 20), Ui.pad(context, 24))
         addView(text("Подписка пока не активна", 18f, Ui.on(), true).apply { gravity = Gravity.CENTER })
-        addView(text("Возьми бесплатные 30 минут или купи подписку в нашем боте", 14f, Ui.variant()).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
+        addView(text("Возьми бесплатные 3 дня или купи подписку в нашем боте", 14f, Ui.variant()).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(20)) })
         addView(text("Открыть бота", 16f, Ui.onAccent(), true).apply {
             gravity = Gravity.CENTER; background = Ui.pill(context)
             layoutParams = LinearLayout.LayoutParams(-1, dp(56))
@@ -1192,7 +1192,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showNoSub() {
         Dlg.show(this, "Подписка не активна",
-            "Возьми бесплатные 30 минут или купи подписку в нашем Telegram-боте. Не забудь указать свой юзер: ${prefs().getString("user", "")}",
+            "Возьми бесплатные 3 дня или купи подписку в нашем Telegram-боте. Не забудь указать свой юзер: ${prefs().getString("user", "")}",
             pos = "Открыть бота", onPos = { openBot() }, neg = "Закрыть")
     }
 

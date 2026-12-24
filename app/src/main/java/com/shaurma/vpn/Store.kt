@@ -42,22 +42,8 @@ object Store {
      * (поле "servers" в /api/config — список {id, name, match:[ключевые слова]}). Если бот не прислал
      * это поле (старая версия бота) или купленных серверов нет совсем — ничего не фильтруем.
      */
-    private fun filterByServers(c: Context, links: List<String>): List<String> {
-        val raw = sp(c).getString("servers", null) ?: return links
-        val keywords = try {
-            val j = JSONArray(raw)
-            (0 until j.length()).flatMap { i ->
-                val o = j.getJSONObject(i)
-                val m = o.optJSONArray("match")
-                if (m != null) (0 until m.length()).map { m.getString(it).lowercase() } else listOf(o.optString("name").lowercase())
-            }
-        } catch (_: Exception) {
-            return links
-        }
-        if (keywords.isEmpty()) return links
-        val filtered = links.filter { link -> val nm = (srv(link)?.name ?: "").lowercase(); keywords.any { nm.contains(it) } }
-        return filtered.ifEmpty { links }  // не нашли совпадений по именам — лучше показать всё, чем ничего
-    }
+    /** Подписка одна на всё — показываем все сервера из подписки (новые из панели появляются сами). */
+    private fun filterByServers(c: Context, links: List<String>): List<String> = links
 
     private fun arr(s: String): List<String> {
         val j = JSONArray(s)
