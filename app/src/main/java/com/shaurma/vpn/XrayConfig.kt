@@ -55,11 +55,10 @@ object XrayConfig {
                 .put("request", JSONObject().put("path", JSONArray(listOf(p["path"] ?: "/")))
                     .put("headers", JSONObject().put("Host", JSONArray(listOf(p["host"] ?: sni)))))))
         }
-        val user = JSONObject().put("id", l.id).put("encryption", p["encryption"] ?: "none")
-        p["flow"]?.takeIf { it.isNotEmpty() }?.let { user.put("flow", it) }
-        val out = JSONObject().put("protocol", "vless").put("tag", "proxy")
-            .put("settings", JSONObject().put("vnext", JSONArray().put(JSONObject()
-                .put("address", l.host).put("port", l.port).put("users", JSONArray().put(user)))))
+        val st = JSONObject().put("address", l.host).put("port", l.port).put("id", l.id)
+            .put("encryption", p["encryption"] ?: "none")
+        p["flow"]?.takeIf { it.isNotEmpty() }?.let { st.put("flow", it) }
+        val out = JSONObject().put("protocol", "vless").put("tag", "proxy").put("settings", st)
             .put("streamSettings", ss)
         val inb = JSONObject().put("listen", "127.0.0.1").put("port", socksPort).put("protocol", "socks")
             .put("settings", JSONObject().put("udp", true).put("auth", "noauth"))
