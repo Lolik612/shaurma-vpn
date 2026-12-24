@@ -206,7 +206,7 @@ class ShaurmaVpnService : VpnService() {
             synchronized(lock) { sslocal = proc }
             Thread {
                 try {
-                    proc.inputStream.bufferedReader().forEachLine { Log.d(TAG, "core: $it"); VpnController.log("ядро: ${it.take(160)}") }
+                    proc.inputStream.bufferedReader().forEachLine { Log.d(TAG, "core: $it"); VpnController.log("ядро: ${it.take(700)}") }
                 } catch (_: IOException) {
                 }
             }.apply { isDaemon = true }.start()
