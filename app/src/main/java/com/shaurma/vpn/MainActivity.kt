@@ -325,7 +325,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Короткая главная: выбранная локация и остаток трафика. */
     private fun renderHome(ps: List<Provider>, sel: String?) {
-        val s = Store.srv(sel ?: ps.firstOrNull()?.links?.firstOrNull() ?: "")
+        // sel — последний выбранный ключ, мог устареть (сервер забрали/список сменился) — берём, только если он всё ещё доступен
+        val allLinks = ps.flatMap { it.links }
+        val s = Store.srv(sel?.takeIf { it in allLinks } ?: ps.firstOrNull()?.links?.firstOrNull() ?: "")
         val in_ = loggedIn()
         val loc = findViewById<View>(R.id.locCard)
         loc.background = Ui.cardClick(this, 24f)
@@ -590,6 +592,7 @@ class MainActivity : AppCompatActivity() {
             findViewById<ImageView>(icon).apply { background = Ui.tonal(this@MainActivity); setColorFilter(Ui.onTonal()) }
         }
         for (id in listOf(R.id.titleText, R.id.upText, R.id.downText, R.id.serversTitle, R.id.loginTitle)) findViewById<TextView>(id).setTextColor(Ui.on())
+        for (id in listOf(R.id.titleText, R.id.serversTitle)) findViewById<TextView>(id).typeface = Fonts.anime(this)
         for (id in listOf(R.id.timerText, R.id.upTotal, R.id.downTotal, R.id.serversSub, R.id.loginSub)) findViewById<TextView>(id).setTextColor(Ui.variant())
         findViewById<TextView>(R.id.loginBack).apply {
             setTextColor(Ui.accent()); background = Ui.text(this@MainActivity)
@@ -773,7 +776,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderSettings() {
         settingsList.removeAllViews()
-        settingsList.addView(text("Настройки", 32f, Ui.on(), true).apply { setPadding(dp(8), 0, 0, dp(6)) })
+        settingsList.addView(text("Настройки", 32f, Ui.on(), true).apply { setPadding(dp(8), 0, 0, dp(6)); typeface = Fonts.anime(this@MainActivity) })
         settingsList.addView(sectionTitle("Аккаунт"))
         if (loggedIn()) {
             settingsList.addView(group(
@@ -1084,7 +1087,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun renderStats() {
         statsList.removeAllViews()
-        statsList.addView(text("Статистика", 32f, Ui.on(), true).apply { setPadding(dp(8), 0, 0, 0) })
+        statsList.addView(text("Статистика", 32f, Ui.on(), true).apply { setPadding(dp(8), 0, 0, 0); typeface = Fonts.anime(this@MainActivity) })
         statsList.addView(text("Месяц обновляется автоматически", 15f, Ui.variant()).apply { setPadding(dp(8), 0, 0, dp(14)) })
         if (!loggedIn()) { statsList.addView(loginCard()); return }
         val j = runCatching { JSONObject(prefs().getString("stats_json", "") ?: "") }.getOrNull()
