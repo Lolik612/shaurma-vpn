@@ -800,11 +800,7 @@ class MainActivity : AppCompatActivity() {
         settingsList.addView(group(
             switchRow(R.drawable.ic_speed, "Быстрый сервер", "при подключении выбирать с лучшим пингом", "autofast", false) { },
             switchRow(R.drawable.ic_power, "Автоподключение", "включать VPN при запуске приложения", "autoconnect", false) { },
-            row(R.drawable.ic_tune, "Приложения мимо VPN", if (bypassN == 0) "все приложения через VPN" else "исключено: $bypassN", chevron()) { pickBypass() },
-            row(R.drawable.ic_eye, "Блокировать без VPN", "системная защита от утечки трафика", chevron()) {
-                Dlg.show(this, "Блокировка без VPN", "В системных настройках VPN выбери «Шаурма VPN», включи «Постоянная VPN» и «Блокировать подключения без VPN». Тогда трафик не пойдёт мимо туннеля, даже если он оборвётся.",
-                    pos = "Открыть настройки", onPos = { runCatching { startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)) } }, neg = "Отмена")
-            }
+            row(R.drawable.ic_tune, "Приложения мимо VPN", if (bypassN == 0) "все приложения через VPN" else "исключено: $bypassN", chevron()) { pickBypass() }
         ))
 
         settingsList.addView(sectionTitle("Цветовая схема"))
