@@ -114,7 +114,21 @@ class ShaurmaVpnService : VpnService() {
 
     private fun doConnect() {
         val prefs0 = getSharedPreferences("vpn", MODE_PRIVATE)
-        val linksJson = Store.connectList(this).toString()
+        var linksJson = Store.connectList(this).toString()
+        if (prefs0.getBoolean("autofast", false)) runCatching {
+            // быстрый сервер: пингуем все параллельно, самый отзывчивый ставим первым
+            val arr = org.json.JSONArray(linksJson)
+            val ms = arrayOfNulls<Int>(arr.length())
+            val th = (0 until arr.length()).map { i ->
+                Thread { ms[i] = Store.srv(arr.getString(i))?.let { Store.ping(it) } ?: -1 }.also { it.start() }
+            }
+            th.forEach { it.join(3500) }
+            val order = (0 until arr.length()).sortedBy { i -> ms[i]?.takeIf { it >= 0 } ?: Int.MAX_VALUE }
+            if (order.isNotEmpty() && (ms[order[0]] ?: -1) >= 0) {
+                linksJson = org.json.JSONArray(order.map { arr.getString(it) }).toString()
+                VpnController.log("быстрый сервер: ${ms[order[0]]} мс")
+            }
+        }
         if (linksJson.isNullOrEmpty() || linksJson == "[]") throw IOException("нет серверов: добавь ключ или войди через Telegram")
         val proc: Process = startXray(org.json.JSONArray(linksJson))
         if (stopping) return
@@ -131,6 +145,10 @@ class ShaurmaVpnService : VpnService() {
             .addRoute("::", 0)
             .addDnsServer("198.18.0.2") // только DNS через прокси (mapdns в hev): запасной DNS UDP не пропустит
         runCatching { builder.addDisallowedApplication(packageName) }
+        // приложения, которые пользователь исключил из VPN
+        (getSharedPreferences("vpn", MODE_PRIVATE).getStringSet("bypass", emptySet()) ?: emptySet()).forEach { pkg ->
+            runCatching { builder.addDisallowedApplication(pkg) }
+        }
         val pfd = builder.establish() ?: throw IOException("не удалось создать VPN-интерфейс")
         synchronized(lock) { tun = pfd }
         if (stopping) {

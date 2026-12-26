@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
     private var fetching = false
     private var tab = 0
     private val pings = HashMap<String, Int>()
+    private var autoTried = false
 
     private val vpnState get() = VpnController.state.value
 
@@ -277,6 +278,10 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (loggedIn()) refreshStatus()
         if (tab == 3) loadStats()
+        if (!autoTried && loggedIn() && prefs().getBoolean("autoconnect", false) && vpnState == VpnController.State.OFF) {
+            autoTried = true
+            if (VpnService.prepare(this) == null) runCatching { startVpn() }
+        }
     }
 
     // ───────────────────────── вкладки ─────────────────────────
@@ -790,6 +795,18 @@ class MainActivity : AppCompatActivity() {
             settingsList.addView(group(row(R.drawable.ic_person, "Аккаунт Шаурмы", "Войти через Telegram", chevron()) { openLogin() }))
         }
 
+        settingsList.addView(sectionTitle("Подключение"))
+        val bypassN = (prefs().getStringSet("bypass", emptySet()) ?: emptySet()).size
+        settingsList.addView(group(
+            switchRow(R.drawable.ic_speed, "Быстрый сервер", "при подключении выбирать с лучшим пингом", "autofast", false) { },
+            switchRow(R.drawable.ic_power, "Автоподключение", "включать VPN при запуске приложения", "autoconnect", false) { },
+            row(R.drawable.ic_tune, "Приложения мимо VPN", if (bypassN == 0) "все приложения через VPN" else "исключено: $bypassN", chevron()) { pickBypass() },
+            row(R.drawable.ic_eye, "Блокировать без VPN", "системная защита от утечки трафика", chevron()) {
+                Dlg.show(this, "Блокировка без VPN", "В системных настройках VPN выбери «Шаурма VPN», включи «Постоянная VPN» и «Блокировать подключения без VPN». Тогда трафик не пойдёт мимо туннеля, даже если он оборвётся.",
+                    pos = "Открыть настройки", onPos = { runCatching { startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)) } }, neg = "Отмена")
+            }
+        ))
+
         settingsList.addView(sectionTitle("Цветовая схема"))
         val schemeViews = ArrayList<View>()
         schemeViews.add(schemePicker())
@@ -850,6 +867,30 @@ class MainActivity : AppCompatActivity() {
                 }, neg = "Отмена", danger = true)
             }
         })
+    }
+
+    /** Выбор приложений, которые ходят мимо VPN (применяется при следующем подключении). */
+    private fun pickBypass() {
+        val pm = packageManager
+        val apps = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != packageName }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+        val chosen = (prefs().getStringSet("bypass", emptySet()) ?: emptySet()).toMutableSet()
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        apps.forEach { (pkg, label) ->
+            box.addView(android.widget.CheckBox(this).apply {
+                text = label; textSize = 15f; setTextColor(Ui.on()); isChecked = pkg in chosen
+                buttonTintList = android.content.res.ColorStateList.valueOf(Ui.accent())
+                setOnCheckedChangeListener { _, on -> if (on) chosen.add(pkg) else chosen.remove(pkg) }
+            })
+        }
+        val sv = android.widget.ScrollView(this).apply { addView(box); layoutParams = LinearLayout.LayoutParams(-1, dp(380)) }
+        Dlg.show(this, "Приложения мимо VPN", "Отмеченные приложения будут ходить напрямую. Применится при следующем подключении.", view = sv,
+            pos = "Сохранить", onPos = {
+                prefs().edit().putStringSet("bypass", chosen).apply()
+                if (vpnState != VpnController.State.OFF) Toast.makeText(this, "Переподключись, чтобы применить", Toast.LENGTH_SHORT).show()
+                renderSettings()
+            }, neg = "Отмена")
     }
 
     private fun showLogs() {
